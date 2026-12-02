@@ -27,17 +27,19 @@ export async function POST(request: NextRequest) {
   }
 
   const cuando = new Date().toLocaleString("es-MX", { timeZone: "America/Mexico_City" });
+  const texto = [
+    "Solicitud de línea extemporánea.",
+    `RFC: ${rfc || "—"}`,
+    `Obligación: ${obligacion}`,
+    `Periodo: ${periodo}`,
+    "Estado: Solicitada",
+    cuando,
+  ].join("\n");
   const envio = await enviarCorreo({
     to: "cp.aaronr@rdcontadores.com",
     subject: `Línea extemporánea · ${periodo} · ${obligacion}`,
-    text: [
-      "Solicitud de línea extemporánea.",
-      `RFC: ${rfc || "—"}`,
-      `Obligación: ${obligacion}`,
-      `Periodo: ${periodo}`,
-      "Estado: Solicitada",
-      cuando,
-    ].join("\n"),
+    text: texto,
+    html: `<p>${texto.replace(/\n/g, "<br/>")}</p>`,
   });
 
   return NextResponse.json({ ok: envio.ok });

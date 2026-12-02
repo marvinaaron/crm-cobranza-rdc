@@ -1167,7 +1167,7 @@ function pdfsObligacion(
 ): { key: string; label: string; documento?: DocumentoHacienda | null; nueva?: boolean }[] {
   if (id === "federales") {
     const lineas = registro.federales.lineasCaptura;
-    const cards =
+    const cards: { key: string; label: string; documento?: DocumentoHacienda | null }[] =
       lineas.length === 0
         ? [{ key: "linea", label: "Línea de captura", documento: null }]
         : lineas.map((l) => ({

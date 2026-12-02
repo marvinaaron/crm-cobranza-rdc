@@ -21,16 +21,18 @@ export async function POST(request: NextRequest) {
   const cuando = new Date().toLocaleString("es-MX", {
     timeZone: "America/Mexico_City",
   });
+  const texto = [
+    "Solicitud de opinión de cumplimiento pública.",
+    `Cliente: ${cliente || "—"}`,
+    `RFC: ${rfc || "—"}`,
+    "Estado: Solicitada",
+    cuando,
+  ].join("\n");
   const envio = await enviarCorreo({
     to: "cp.aaronr@rdcontadores.com",
     subject: `Opinión pública · ${rfc || cliente || "cliente"}`,
-    text: [
-      "Solicitud de opinión de cumplimiento pública.",
-      `Cliente: ${cliente || "—"}`,
-      `RFC: ${rfc || "—"}`,
-      "Estado: Solicitada",
-      cuando,
-    ].join("\n"),
+    text: texto,
+    html: `<p>${texto.replace(/\n/g, "<br/>")}</p>`,
   });
 
   return NextResponse.json({ ok: envio.ok });
