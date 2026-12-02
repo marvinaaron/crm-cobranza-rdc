@@ -11,7 +11,6 @@ import { usePortalPerfil } from "@/components/portal/PortalPerfilContext";
 import { usePortalContadorAsignado } from "@/components/portal/usePortalContadorAsignado";
 import {
   mensajeWhatsAppAlContador,
-  mensajeWhatsAppPortal,
   waLinkPortal,
 } from "@/lib/portal/whatsapp";
 
@@ -89,7 +88,7 @@ function FilaAviso({
         nombreContador: contador?.nombre,
         montoPendiente:
           accion.monto != null ? fmtMxn(accion.monto) : undefined,
-      }) || mensajeWhatsAppPortal("Necesito ayuda con un pendiente del portal.")
+      })
     );
   })();
 
