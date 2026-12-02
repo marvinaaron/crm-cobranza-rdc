@@ -8,11 +8,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 import CropAvatarModal from "@/components/admin/CropAvatarModal";
 import PortalBottomSheet from "@/components/portal/PortalBottomSheet";
 import PortalEnlacesUtilidad from "@/components/portal/PortalEnlacesUtilidad";
+import { FilaAdministrarPagoAutomatico } from "@/components/portal/PortalPagoAutomatico";
+import PortalResumenAnioBarras, {
+  type EstadoMesBarra,
+} from "@/components/portal/PortalResumenAnioBarras";
 import PortalContadorAsignadoCard from "@/components/portal/PortalContadorAsignadoCard";
 import { PortalCampo, PortalCampoArea, PortalCampoSelect } from "@/components/portal/PortalCampo";
 import { ESTADOS_MX, esClaveEstadoMx } from "@/lib/estados-mx";
@@ -36,6 +41,7 @@ import {
 import { getFechaLimiteDate } from "@/lib/correo";
 import { etiquetaRegimenCorto } from "@/lib/regimenes-fiscales";
 import { opinionUi } from "@/lib/sat/opinion-ui";
+import { isoHoy } from "@/lib/pendientes";
 import type { OpinionPublicaEstado } from "@/lib/sat/types";
 import { usePortalContadorAsignado } from "@/components/portal/usePortalContadorAsignado";
 import {
@@ -269,8 +275,6 @@ const PREFERENCIAS: Fila[] = [
   { id: "guia", label: "Guía del portal", desc: "Inicia el tutorial del portal", icon: <IconGuide /> },
 ];
 
-type EstadoMesBarra = "a_tiempo" | "tarde" | "pendiente" | "futuro" | "sin_cuota";
-
 type BarraAnio = {
   anio: number;
   meses: { mes: number; label: string; estado: EstadoMesBarra; periodo: Periodo }[];
@@ -378,14 +382,6 @@ function barraMesesHacienda(
 
   return { anio, meses, pendientes, aTiempo };
 }
-
-const COLOR_MES: Record<EstadoMesBarra, string> = {
-  a_tiempo: "bg-emerald-500",
-  tarde: "bg-amber-400",
-  pendiente: "bg-rose-500",
-  futuro: "bg-slate-200 dark:bg-white/15",
-  sin_cuota: "bg-slate-100 dark:bg-white/10",
-};
 
 const AVATAR_FILL = "#7c3aed"; // mismo sólido que admin (AdminTopBarAvatar)
 const SHEET_BG = "#f2f2f7";
@@ -827,7 +823,8 @@ export default function PortalPerfilMenu({
   const { cliente } = usePortalAuth();
   const { perfil, refrescar } = usePortalPerfil();
   const { contador } = usePortalContadorAsignado();
-  const { cumplimiento, facturas, crearEncargo } = useClientes();
+  const { cumplimiento, facturas, crearEncargo, crearPendiente, encargos } =
+    useClientes();
   const [nivel, setNivel] = useState<Nivel>(0);
   const [detalle, setDetalle] = useState<Detalle>("datos");
   const [origenDetalle, setOrigenDetalle] = useState<0 | 1>(1);
@@ -846,6 +843,12 @@ export default function PortalPerfilMenu({
     null | "opinion" | "constancia"
   >(null);
   const [docMsg, setDocMsg] = useState<string | null>(null);
+  const [opinionVentana, setOpinionVentana] = useState<
+    null | "form" | "enviada" | "visor"
+  >(null);
+  const [opinionCheck, setOpinionCheck] = useState(false);
+  const [opinionEnviada, setOpinionEnviada] = useState(false);
+  const [opinionEnviando, setOpinionEnviando] = useState(false);
 
   const abrirZoom = (id: "archivos" | "declaraciones" | "honorarios") => {
     setZoom(id);
@@ -932,6 +935,72 @@ export default function PortalPerfilMenu({
           ? { label: "Pendiente", className: "bg-amber-50 text-amber-800 ring-amber-200" }
           : { label: opinion.etiqueta, className: "bg-slate-100 text-slate-600 ring-slate-200" };
 
+  const NOTA_OPINION = "opinion-publica-solicitud";
+  const marcada = cliente?.satPortal?.opinionMarcada;
+  const pdfOpinion = cliente?.satPortal?.documentos?.opinionPdf;
+  const solicitudAbierta =
+    opinionEnviada ||
+    encargos.some(
+      (e) =>
+        cliente != null &&
+        e.clienteId === cliente.id &&
+        e.estado !== "listo" &&
+        (e.nota ?? "").includes(NOTA_OPINION)
+    );
+  const faseOpinion =
+    marcada === "positiva"
+      ? "positiva"
+      : marcada === "negativa"
+        ? "negativa"
+        : opinion.tono === "ok"
+          ? "aldia"
+          : opinion.tono === "bad"
+            ? "negativa"
+            : solicitudAbierta
+              ? "tramite"
+              : "pendiente";
+
+  function abrirOpinion() {
+    if (faseOpinion === "tramite") setOpinionVentana("enviada");
+    else if (faseOpinion === "pendiente") {
+      setOpinionCheck(false);
+      setOpinionVentana("form");
+    } else if (faseOpinion === "aldia") {
+      if (pdfOpinion) setOpinionVentana("visor");
+    } else setOpinionVentana("visor");
+  }
+
+  async function enviarOpinionPublica() {
+    if (!cliente || !opinionCheck || opinionEnviando) return;
+    setOpinionEnviando(true);
+    const hoy = isoHoy();
+    try {
+      const enc = crearEncargo({
+        clienteId: cliente.id,
+        titulo: "Opinión de cumplimiento pública",
+        tipo: "documento",
+        nota: `${NOTA_OPINION}\nEstado: Solicitada\n${new Date().toISOString()}`,
+        creadoPor: "cliente",
+      });
+      crearPendiente({
+        titulo: "Opinión de cumplimiento pública",
+        clienteId: cliente.id,
+        inicio: hoy,
+        fin: hoy,
+        encargoId: enc.id,
+      });
+      void fetch("/api/portal/opinion-publica", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rfc: rfcCliente, cliente: nombre }),
+      });
+      setOpinionEnviada(true);
+      setOpinionVentana("enviada");
+    } finally {
+      setOpinionEnviando(false);
+    }
+  }
+
   useEffect(() => {
     if (!open) {
       setNivel(0);
@@ -939,6 +1008,8 @@ export default function PortalPerfilMenu({
       setOrigenDetalle(1);
       setZoom(null);
       setZoomVisible(false);
+      setOpinionVentana(null);
+      setOpinionCheck(false);
       return;
     }
     if (destinoInicial === "archivos") {
@@ -983,7 +1054,7 @@ export default function PortalPerfilMenu({
     try {
       await navigator.clipboard.writeText(rfcCliente);
       setCopiado(true);
-      window.setTimeout(() => setCopiado(false), 1600);
+      window.setTimeout(() => setCopiado(false), 2000);
     } catch {
       /* ignore */
     }
@@ -1150,10 +1221,21 @@ export default function PortalPerfilMenu({
                     <button
                       type="button"
                       onClick={() => void copiarRfc()}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/5 text-[12px] font-semibold text-slate-600 dark:text-slate-300"
+                      aria-label={copiado ? "RFC copiado" : "Copiar RFC"}
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center ${
+                        copiado ? "text-[#2f9e6b]" : "text-[#8a8aa0]"
+                      }`}
                     >
-                      <IconCopy />
-                      {copiado ? "Copiado" : "Copiar"}
+                      {copiado ? (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                      ) : (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <rect width="14" height="14" x="8" y="8" rx="2" />
+                          <path d="M4 16V4a2 2 0 0 1 2-2h12" />
+                        </svg>
+                      )}
                     </button>
                   ) : null}
                 </div>
@@ -1161,20 +1243,40 @@ export default function PortalPerfilMenu({
                   <span className="inline-flex px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-white/5 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
                     {regimen}
                   </span>
-                  <span
-                    className={`inline-flex px-2.5 py-1 rounded-lg text-[12px] font-semibold ring-1 ${badgeOpinion.className}`}
+                  <button
+                    type="button"
+                    onClick={abrirOpinion}
+                    className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 rounded-lg text-[12px] font-semibold ring-1 ${
+                      faseOpinion === "tramite"
+                        ? "bg-[#FFF4E8] text-[#F28C28] ring-[#F28C28]/30"
+                        : faseOpinion === "positiva"
+                          ? "bg-[#e9f7ef] text-[#2f9e6b] ring-[#2f9e6b]/25"
+                          : faseOpinion === "negativa"
+                            ? "bg-[#fff1f0] text-[#c0392b] ring-[#c0392b]/20"
+                            : badgeOpinion.className
+                    }`}
                   >
-                    Opinión · {badgeOpinion.label}
-                  </span>
+                    Opinión ·{" "}
+                    {faseOpinion === "tramite"
+                      ? "En trámite"
+                      : faseOpinion === "positiva"
+                        ? "Positiva"
+                        : faseOpinion === "negativa"
+                          ? "Negativa"
+                          : faseOpinion === "pendiente"
+                            ? "Pendiente"
+                            : badgeOpinion.label}
+                    {faseOpinion === "aldia" && !pdfOpinion ? "" : " ›"}
+                  </button>
                 </div>
               </div>
 
               {/* Cuadrícula 3 tarjetas → zoom (no slide) */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 <button
                   type="button"
                   onClick={() => abrirZoom("archivos")}
-                  className="rounded-2xl bg-white dark:bg-[#2c2c2e] p-3 text-left active:scale-[0.97] transition-transform"
+                  className="rounded-2xl border border-[#eef0f4] bg-white p-3 text-left shadow-[0_1px_3px_rgba(26,22,77,0.06)] active:scale-[0.97] transition-transform"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "#ebe9f5", color: "#1a164d" }}>
                     <IconFolder />
@@ -1189,7 +1291,7 @@ export default function PortalPerfilMenu({
                 <button
                   type="button"
                   onClick={() => abrirZoom("declaraciones")}
-                  className="rounded-2xl bg-white dark:bg-[#2c2c2e] p-3 text-left active:scale-[0.97] transition-transform"
+                  className="rounded-2xl border border-[#eef0f4] bg-white p-3 text-left shadow-[0_1px_3px_rgba(26,22,77,0.06)] active:scale-[0.97] transition-transform"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "#ebe9f5", color: "#1a164d" }}>
                     <IconDoc />
@@ -1204,7 +1306,7 @@ export default function PortalPerfilMenu({
                 <button
                   type="button"
                   onClick={() => abrirZoom("honorarios")}
-                  className="relative rounded-2xl bg-white dark:bg-[#2c2c2e] p-3 text-left active:scale-[0.97] transition-transform"
+                  className="relative rounded-2xl border border-[#eef0f4] bg-white p-3 text-left shadow-[0_1px_3px_rgba(26,22,77,0.06)] active:scale-[0.97] transition-transform"
                 >
                   {saldoHonorarios > 0 ? (
                     <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-rose-500" />
@@ -1253,55 +1355,20 @@ export default function PortalPerfilMenu({
                   </div>
                 </div>
                 {barra ? (
-                  <>
-                    <div className="flex gap-1">
-                      {barra.meses.map((m) => (
-                        <div key={m.mes} className="flex-1 min-w-0">
-                          <div
-                            className={`h-2.5 w-full rounded-full ${COLOR_MES[m.estado]}`}
-                            title={`${MESES_NOM[m.mes]} · ${m.estado}`}
-                          />
-                          <p className="mt-1 text-center text-[9px] font-bold text-slate-400">
-                            {m.label}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex flex-wrap gap-3 text-[11px] font-medium text-slate-500">
-                      <span className="inline-flex items-center gap-1">
-                        <i className="h-2 w-2 rounded-full bg-emerald-500" /> A tiempo
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <i className="h-2 w-2 rounded-full bg-amber-400" /> Tarde
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <i className="h-2 w-2 rounded-full bg-rose-500" /> Pendiente
-                      </span>
-                    </div>
-                    {barra.pendientes > 0 ? (
-                      <div className="flex items-center justify-between gap-3 pt-1">
-                        <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">
-                          Tienes {barra.pendientes} mes
-                          {barra.pendientes === 1 ? "" : "es"} pendiente
-                          {barra.pendientes === 1 ? "" : "s"}
-                        </p>
-                        <Link
-                          href={resumenTab === "despacho" ? "/portal/honorarios" : "/portal/cumplimiento"}
-                          onClick={cerrarTodo}
-                          className="shrink-0 px-3.5 py-2 rounded-xl text-white text-[13px] font-semibold"
-                          style={{ backgroundColor: "#1a164d" }}
-                        >
-                          {resumenTab === "despacho" ? "Pagar ahora" : "Ver impuestos"}
-                        </Link>
-                      </div>
-                    ) : (
-                      <p className="text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
-                        {resumenTab === "despacho"
-                          ? "Sin meses pendientes de honorarios."
-                          : "Sin meses pendientes de impuestos."}
-                      </p>
-                    )}
-                  </>
+                  <PortalResumenAnioBarras
+                    meses={barra.meses}
+                    pendientes={barra.pendientes}
+                    pagarHref={
+                      resumenTab === "despacho" ? "/portal/honorarios" : "/portal/cumplimiento"
+                    }
+                    pagarLabel={resumenTab === "despacho" ? "Pagar ahora" : "Ver impuestos"}
+                    alDia={
+                      resumenTab === "despacho"
+                        ? "Sin meses pendientes de honorarios."
+                        : "Sin meses pendientes de impuestos."
+                    }
+                    onPagar={cerrarTodo}
+                  />
                 ) : (
                   <p className="text-[13px] font-medium text-slate-500">
                     Aún no hay datos para este año.
@@ -1585,6 +1652,7 @@ export default function PortalPerfilMenu({
                 {CUENTA.map((item) => (
                   <FilaBoton key={item.id} item={item} onAbrir={irDetalle} />
                 ))}
+                <FilaAdministrarPagoAutomatico />
               </Seccion>
               <Seccion titulo="Preferencias">
                 {PREFERENCIAS.map((item) => (
@@ -1700,6 +1768,94 @@ export default function PortalPerfilMenu({
           </div>
         </div>
       </div>
+      {opinionVentana
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[140] flex items-end justify-center bg-black/40 md:items-center md:p-6"
+              onClick={() => setOpinionVentana(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="opinion-titulo"
+                className="max-h-[88dvh] w-full overflow-y-auto rounded-t-[20px] bg-white p-5 md:max-w-md md:rounded-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h2
+                  id="opinion-titulo"
+                  className="text-[18px] font-bold text-[#1a164d]"
+                >
+                  Opinión de cumplimiento
+                </h2>
+                {opinionVentana === "enviada" ? (
+                  <p className="mt-3 text-[14px] font-medium leading-relaxed text-[#6b6b80]">
+                    Solicitud enviada. Tu contador te avisará cuando esté lista.
+                  </p>
+                ) : null}
+                {opinionVentana === "form" ? (
+                  <>
+                    <p className="mt-3 text-[14px] font-medium leading-relaxed text-[#6b6b80]">
+                      Haz pública tu opinión de cumplimiento para consultarla en
+                      tiempo real en cualquier momento, y compartirla con
+                      clientes o proveedores.
+                    </p>
+                    <label className="mt-4 flex items-start gap-2.5 text-[13px] font-medium leading-snug text-[#1a164d]">
+                      <input
+                        type="checkbox"
+                        checked={opinionCheck}
+                        onChange={(e) => setOpinionCheck(e.target.checked)}
+                        className="mt-0.5"
+                      />
+                      Autorizo a RDC Contadores a solicitar ante el SAT que mi
+                      opinión de cumplimiento sea pública.
+                    </label>
+                    <button
+                      type="button"
+                      disabled={!opinionCheck || opinionEnviando}
+                      onClick={() => void enviarOpinionPublica()}
+                      className="mt-4 flex h-12 w-full items-center justify-center rounded-[14px] bg-[#1a164d] text-[15px] font-semibold text-white disabled:opacity-40"
+                    >
+                      Solicitar opinión pública
+                    </button>
+                  </>
+                ) : null}
+                {opinionVentana === "visor" ? (
+                  <div className="mt-3">
+                    {pdfOpinion ? (
+                      <>
+                        <iframe
+                          title="Opinión de cumplimiento"
+                          src="/api/portal/sat/documento?tipo=opinion"
+                          className="h-[60vh] w-full rounded-2xl border border-[#eef0f4] bg-white"
+                        />
+                        <a
+                          href="/api/portal/sat/documento?tipo=opinion"
+                          download={pdfOpinion.nombreArchivo}
+                          className="mt-3 flex h-12 w-full items-center justify-center rounded-[14px] bg-[#1a164d] text-[15px] font-semibold text-white"
+                        >
+                          Descargar
+                        </a>
+                      </>
+                    ) : (
+                      <p className="text-[14px] font-medium leading-relaxed text-[#6b6b80]">
+                        Tu contador ya marcó el resultado. El PDF aparece aquí
+                        en cuanto lo cargue.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setOpinionVentana(null)}
+                  className="mt-3 block w-full text-center text-[14px] font-semibold text-[#1a164d]"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </PortalBottomSheet>
   );
 }

@@ -166,7 +166,14 @@ export function scrollToAnchorCumplimiento(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function btnClasses(tono: BannerAccionPortal["tono"], urgente: boolean) {
+function btnClasses(
+  tono: BannerAccionPortal["tono"],
+  urgente: boolean,
+  cta?: string
+) {
+  if (cta === "Subir comprobante") {
+    return "bg-[#1a164d] text-white hover:bg-[#14123d]";
+  }
   if (tono === "warn") {
     return urgente
       ? "bg-red-600 hover:bg-red-700"
@@ -192,7 +199,7 @@ export function PortalCtaFijaCumplimiento({
       <button
         type="button"
         onClick={() => scrollToAnchorCumplimiento(anchor)}
-        className={`w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl text-white text-[15px] font-semibold ${btnClasses(tono, urgente)}`}
+        className={`w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl text-white text-[15px] font-semibold ${btnClasses(tono, urgente, cta)}`}
       >
         {cta}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -311,7 +318,7 @@ export default function PortalCumplimientoBanner({
           <button
             type="button"
             onClick={() => scrollToAnchorCumplimiento(anchor)}
-            className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-[15px] font-semibold transition-colors shrink-0 ${btnClasses(tono, urgente)}`}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-[15px] font-semibold transition-colors shrink-0 ${btnClasses(tono, urgente, cta)}`}
           >
             {cta}
           </button>

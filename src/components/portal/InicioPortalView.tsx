@@ -477,7 +477,7 @@ export default function InicioPortalView({ cliente }: Props) {
   return (
     <div className={`${portalInicioPage} portal-reveal !pt-0 !px-0 !pb-0`}>
       <section
-        className="relative overflow-hidden text-white -mx-4 sm:-mx-6 lg:-mx-8"
+        className="relative overflow-hidden text-white -mx-3 min-[431px]:-mx-4 sm:-mx-6 lg:-mx-8"
         style={{
           borderRadius: "0 0 28px 28px",
           backgroundColor: "#1a164d",
@@ -511,7 +511,7 @@ export default function InicioPortalView({ cliente }: Props) {
         ) : null}
 
         <div
-          className={`relative px-6 pt-[calc(env(safe-area-inset-top)+3.5rem+4px)] transition-opacity duration-500 ease-out ${
+          className={`relative px-3 min-[431px]:px-4 sm:px-6 pt-[calc(env(safe-area-inset-top)+3.5rem+4px)] transition-opacity duration-500 ease-out ${
             navidad ? "pb-4" : "pb-5"
           }`}
           style={{ opacity: heroReady ? 1 : 0 }}
@@ -589,7 +589,7 @@ export default function InicioPortalView({ cliente }: Props) {
         </div>
       </section>
 
-      <div className="space-y-5 bg-[#f5f5f9] -mx-4 sm:-mx-6 lg:-mx-8 px-5 sm:px-7 lg:px-9 pt-5 pb-2">
+      <div className="space-y-5 bg-[#f5f5f9] -mx-3 min-[431px]:-mx-4 sm:-mx-6 lg:-mx-8 px-3 min-[431px]:px-4 sm:px-6 lg:px-8 pt-5 pb-2">
         <PortalPlazosAnillos
           anillos={anillosVisibles}
           hoy={hoy}

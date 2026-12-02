@@ -17,6 +17,10 @@ type Props = {
   titulo: string;
   subtitulo?: string;
   onClose: () => void;
+  /** Hoja del portal para Línea de captura y Declaración. */
+  hoja?: boolean;
+  /** Franja sobre la vista previa, p. ej. línea vencida. */
+  aviso?: string;
 };
 
 const CloseIcon = () => (
@@ -72,6 +76,17 @@ function IconoAbrir() {
   );
 }
 
+function IconoCompartir() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+    </svg>
+  );
+}
+
 function IconoDescargar() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -90,6 +105,8 @@ export default function ModalDocumentoPortal({
   titulo,
   subtitulo,
   onClose,
+  hoja = false,
+  aviso,
 }: Props) {
   const [mounted, setMounted] = useState(false);
   const [visorAmpliado, setVisorAmpliado] = useState(false);
@@ -105,6 +122,93 @@ export default function ModalDocumentoPortal({
   });
 
   if (!mounted) return null;
+
+  if (hoja) {
+    const meta = [documento.nombreArchivo, formatFechaCumplimiento(documento.subidoEn)]
+      .filter(Boolean)
+      .join(" · ");
+    const compartir = async () => {
+      if (!sePuedeAbrir) return;
+      try {
+        const respuesta = await fetch(url);
+        const blob = await respuesta.blob();
+        const archivo = new File([blob], documento.nombreArchivo || "documento.pdf", {
+          type: blob.type || documento.tipoMime || "application/pdf",
+        });
+        if (navigator.canShare?.({ files: [archivo] })) {
+          await navigator.share({ files: [archivo], title: titulo });
+          return;
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+      abrirPdfEnNuevaPestana(url);
+    };
+    return createPortal(
+      <div className="fixed inset-0 z-[70] flex items-end justify-center">
+        <div className="absolute inset-0 bg-slate-900/30" onClick={onClose} aria-hidden />
+        <div className="relative flex max-h-[92vh] w-full flex-col rounded-t-[20px] bg-[#f5f5f9] lg:max-w-lg">
+          <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[#d5d5e0]" aria-hidden />
+          <div className="flex items-start gap-3 px-4 pb-2 pt-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[16px] font-bold text-[#1a164d]">{titulo}</h2>
+              <p className="truncate text-[12px] text-[#8a8aa0]">{meta}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-[#1a164d]"
+              aria-label="Cerrar"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+          {aviso ? (
+            <p className="mx-4 mb-2 rounded-lg bg-[#eef0f4] px-3 py-2 text-[12px] text-[#6b6b80]">
+              {aviso}
+            </p>
+          ) : null}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3" data-rdc-scroll-allow>
+            {!esXml && sePuedeAbrir ? (
+              <div className="overflow-hidden rounded-[16px] border border-[#eef0f4] bg-white">
+                <VisorArchivo
+                  dataUrl={url}
+                  nombreArchivo={documento.nombreArchivo}
+                  tipoMime={documento.tipoMime}
+                  altura="h-[62vh]"
+                />
+              </div>
+            ) : (
+              <p className="rounded-[16px] border border-[#eef0f4] bg-white p-4 text-[13px] text-[#6b6b80]">
+                Este archivo no tiene vista previa.
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-1">
+            <button
+              type="button"
+              disabled={!sePuedeAbrir}
+              onClick={() => descargarArchivo(url, documento.nombreArchivo)}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-[#1a164d] text-[14px] font-semibold text-white disabled:opacity-40"
+            >
+              <IconoDescargar />
+              Descargar
+            </button>
+            <button
+              type="button"
+              disabled={!sePuedeAbrir}
+              onClick={() => void compartir()}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-[#e8e8f0] text-[14px] font-semibold text-[#1a164d] disabled:opacity-40"
+            >
+              <IconoCompartir />
+              Compartir
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end lg:items-center justify-center p-0 lg:p-4">

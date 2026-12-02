@@ -20,6 +20,7 @@ type Props = {
   pendiente?: string;
   /** Variante de color para el ícono y el realce. */
   variante?: "blue" | "emerald" | "violet" | "slate";
+  className?: string;
 };
 
 const ICON_VARIANTES: Record<NonNullable<Props["variante"]>, string> = {
@@ -59,6 +60,7 @@ export default function ItemDocumentoPortal({
   hint,
   pendiente = "Pendiente",
   variante = "slate",
+  className = "",
 }: Props) {
   const [abierto, setAbierto] = useState(false);
   const disponible = documentoPdfDisponible(documento);
@@ -71,9 +73,9 @@ export default function ItemDocumentoPortal({
         type="button"
         disabled={!disponible}
         onClick={() => setAbierto(true)}
-        className={`w-full text-left rounded-xl border bg-white px-3 py-3 flex items-center gap-3 transition-all ${
+        className={`w-full text-left rounded-[20px] border bg-white px-3 py-3 flex items-center gap-3 shadow-[var(--portal-shadow-card)] transition-all ${className} ${
           disponible
-            ? `${BORDER_VARIANTES[variante]} hover:shadow-sm cursor-pointer`
+            ? `${BORDER_VARIANTES[variante]} cursor-pointer`
             : archivado
               ? "border-slate-200 bg-slate-50/80 cursor-default"
               : "border-dashed border-slate-200 bg-slate-50/60 cursor-not-allowed"

@@ -17,6 +17,8 @@ type Props<T extends string> = {
   scrollable?: boolean;
   compact?: boolean;
   label?: string;
+  /** Control segmentado. Solo Honorarios y la ventana Pagar. */
+  segmento?: boolean;
 };
 
 /**
@@ -35,6 +37,7 @@ export default function PillPaginas<T extends string>({
   scrollable = false,
   compact = false,
   label,
+  segmento = false,
 }: Props<T>) {
   const n = opciones.length;
   const idx = Math.max(0, opciones.findIndex((o) => o.value === value));
@@ -54,27 +57,52 @@ export default function PillPaginas<T extends string>({
 
   return (
     <div className={className}>
-      <PillDeslizable
-        acento={acento}
-        size={size}
-        label={label}
-        className={pillClassName}
-        scrollable={scrollable}
-        compact={compact}
-        opciones={opciones}
-        value={value}
-        onChange={irA}
-        progress={n > 1 ? progress : undefined}
-        instantThumb={arrastrando}
-        onScrub={
-          n > 1
-            ? (p) => {
-                setArrastrando(true);
-                setProgress(p);
-              }
-            : undefined
-        }
-      />
+      {segmento ? (
+        <div className="flex h-10 rounded-[12px] bg-[#e8e8f0] p-1" role="tablist" aria-label={label}>
+          {opciones.map((op) => {
+            const activa = op.value === value;
+            return (
+              <button
+                key={op.value}
+                type="button"
+                role="tab"
+                aria-selected={activa}
+                disabled={op.disabled}
+                onClick={() => irA(op.value)}
+                className={`flex-1 rounded-[10px] text-[13px] font-semibold transition-all duration-200 ${
+                  activa
+                    ? "bg-white text-[#1a164d] shadow-[0_1px_3px_rgba(26,22,77,0.06)]"
+                    : "text-[#6b6b85]"
+                }`}
+              >
+                {op.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <PillDeslizable
+          acento={acento}
+          size={size}
+          label={label}
+          className={pillClassName}
+          scrollable={scrollable}
+          compact={compact}
+          opciones={opciones}
+          value={value}
+          onChange={irA}
+          progress={n > 1 ? progress : undefined}
+          instantThumb={arrastrando}
+          onScrub={
+            n > 1
+              ? (p) => {
+                  setArrastrando(true);
+                  setProgress(p);
+                }
+              : undefined
+          }
+        />
+      )}
       <div className="mt-3 overflow-x-clip overscroll-x-none [touch-action:pan-y]">
         <div
           className="flex w-full items-start gap-6 [touch-action:pan-y]"
@@ -82,7 +110,9 @@ export default function PillPaginas<T extends string>({
             transform: `translate3d(calc(${-progress} * (100% + 1.5rem)), 0, 0)`,
             transition: arrastrando
               ? "none"
-              : "transform 300ms cubic-bezier(0.32, 0.72, 0, 1)",
+              : segmento
+                ? "transform 200ms ease"
+                : "transform 300ms cubic-bezier(0.32, 0.72, 0, 1)",
           }}
         >
           {opciones.map((op) => (

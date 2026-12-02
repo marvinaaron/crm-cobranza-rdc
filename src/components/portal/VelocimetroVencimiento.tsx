@@ -3,9 +3,9 @@
 import { useAnilloFill } from "@/hooks/useAnilloFill";
 import { parseFechaLimite, diasHastaLimite } from "@/lib/cumplimiento-fechas";
 
-const BOX = 72;
-const R = 28;
-const STROKE = 5.5;
+const BOX = 88;
+const R = 36;
+const STROKE = 9;
 const CIRC = 2 * Math.PI * R;
 const ARC_DEG = 270;
 const ARC = (ARC_DEG / 360) * CIRC;
@@ -30,10 +30,10 @@ type Tono = "navy" | "amarillo" | "naranja" | "rojo" | "hecho";
 
 const COLOR: Record<Tono, { stroke: string; texto: string }> = {
   navy: { stroke: "var(--portal-navy, #1a164d)", texto: "text-[var(--portal-navy)]" },
-  amarillo: { stroke: "#eab308", texto: "text-yellow-600" },
-  naranja: { stroke: "#FDB203", texto: "text-marca-naranja" },
-  rojo: { stroke: "#ef4444", texto: "text-red-500" },
-  hecho: { stroke: "#10b981", texto: "text-emerald-600" },
+  amarillo: { stroke: "#F28C28", texto: "text-[#F28C28]" },
+  naranja: { stroke: "#F28C28", texto: "text-[#F28C28]" },
+  rojo: { stroke: "#c0392b", texto: "text-[#c0392b]" },
+  hecho: { stroke: "#2f9e6b", texto: "text-[#2f9e6b]" },
 };
 
 function tonoDeDias(dias: number | null, pagado: boolean): Tono {
@@ -60,17 +60,22 @@ type Props = {
   fechaIso: string;
   pagado?: boolean;
   onAgregarCalendario?: () => void;
+  /** Anillo blanco, para ir sobre el hero de color. */
+  sobreOscuro?: boolean;
 };
 
 export default function VelocimetroVencimiento({
   fechaIso,
   pagado = false,
   onAgregarCalendario,
+  sobreOscuro = false,
 }: Props) {
   const fecha = parseFechaLimite(fechaIso);
   const dias = diasHastaLimite(fechaIso);
   const tono = tonoDeDias(dias, pagado);
-  const color = COLOR[tono];
+  const color = sobreOscuro
+    ? { stroke: "#ffffff", texto: "text-white" }
+    : COLOR[tono];
   const pct = pctDeDias(dias, pagado);
   const offset = useAnilloFill(ARC, pct);
   if (!fecha) return null;
@@ -100,7 +105,7 @@ export default function VelocimetroVencimiento({
           cy={BOX / 2}
           r={R}
           fill="none"
-          stroke="var(--rdc-ring-track)"
+          stroke={sobreOscuro ? "rgba(255,255,255,0.28)" : "var(--rdc-ring-track)"}
           strokeWidth={STROKE}
           strokeLinecap="round"
           strokeDasharray={`${ARC} ${CIRC}`}
@@ -119,15 +124,15 @@ export default function VelocimetroVencimiento({
         />
       </svg>
       <span
-        className={`relative z-10 flex flex-col items-center justify-center pt-3 ${color.texto}`}
+        className={`relative z-10 flex translate-y-1 flex-col items-center justify-center leading-none ${color.texto}`}
       >
-        <span className="font-bold tabular-nums text-[20px] leading-none">
+        <span className="text-[22px] font-bold tabular-nums leading-none">
           {dia}
         </span>
-        <span className="mt-0.5 text-[10px] font-semibold leading-none tracking-wide">
+        <span className={`text-[10px] font-semibold leading-none tracking-wide ${sobreOscuro ? "text-white/80" : "text-[#8a8aa0]"}`}>
           {mes}
         </span>
-        <span className="text-[10px] font-semibold leading-none tabular-nums">
+        <span className={`text-[9px] font-semibold leading-none tabular-nums ${sobreOscuro ? "text-white/70" : "text-[#8a8aa0]"}`}>
           {anio}
         </span>
       </span>

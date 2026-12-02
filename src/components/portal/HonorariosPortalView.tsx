@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   type Cliente,
   MESES_NOM,
   periodoLabel,
-  periodoKey,
   getCompromisoMes,
   getCompromisoBrutoMes,
   getDescuentoMes,
-  getMontoDescuento,
-  getMontoMes,
   getSaldoMes,
   getTotalPendiente,
   getAnticipoHonorarios,
@@ -23,38 +20,52 @@ import {
   getSaldoExtraEsperado,
   getTotalExtraPorCobrar,
   getPeriodoExtraEsperado,
+  getFechaPagoHonorarios,
+  listarMesesCobrables,
   labelPeriodoExtra,
   estaPagado,
-  tienePagoParcial,
-  clienteActivoEnPeriodo,
   listarMesesImpagos,
 } from "@/lib/clientes";
 import { aniosVisiblesPortal } from "@/lib/facturas";
-import { fechaLimitePago } from "@/lib/correo";
+import { fechaLimitePago, getFechaLimiteDate } from "@/lib/correo";
 import { usePeriodoHonorarios } from "@/hooks/usePeriodoHonorarios";
-import { usePortalEsMovil } from "@/hooks/usePortalEsMovil";
 import SubirComprobante from "@/components/SubirComprobante";
 import FacturasPortal from "@/components/FacturasPortal";
 import MetodoPagoHonorarios, {
   type LineaExtraCuenta,
 } from "@/components/portal/MetodoPagoHonorarios";
 import StripePagoRetorno from "@/components/portal/StripePagoRetorno";
-import PortalPageHeader from "@/components/portal/PortalPageHeader";
 import PortalSection from "@/components/portal/PortalSection";
 import PortalHonorariosHero from "@/components/portal/PortalHonorariosHero";
 import PortalContadorAsignadoCard from "@/components/portal/PortalContadorAsignadoCard";
 import { portalPage, fmtMxn } from "@/components/portal/portal-ui";
-import FacturaHistorialIcono from "@/components/portal/FacturaHistorialIcono";
-import PillPaginas from "@/components/portal/PillPaginas";
+import PortalSectionTitle from "@/components/portal/ui/PortalSectionTitle";
+import PortalAgregarServicio, {
+  serviciosContratados,
+} from "@/components/portal/PortalAgregarServicio";
+import { ChevronDown } from "lucide-react";
+import { CLASE_PULSO } from "@/components/portal/BotonPulso";
+import PortalRingProgress from "@/components/portal/ui/PortalRingProgress";
+import { calcularCobroHonorarios } from "@/lib/stripe-honorarios";
+import { honorarioPlanMensual } from "@/lib/stripe-suscripcion";
+import {
+  AvisoCobroFallido,
+  OfertaPagoAutomatico,
+  pastillaPagoAutomatico,
+  useSuscripcionHonorarios,
+} from "@/components/portal/PortalPagoAutomatico";
+import PortalResumenAnioBarras, {
+  type EstadoMesBarra,
+} from "@/components/portal/PortalResumenAnioBarras";
 
 type Props = { cliente: Cliente };
 
-type VistaHonorariosMovil = "pagar" | "historial" | "facturas" | "extras";
+const CARD =
+  "rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)]";
 
 export default function HonorariosPortalView({ cliente }: Props) {
   const { periodoVista, periodoHoy, esPeriodoActual, irAPeriodoActual } =
     usePeriodoHonorarios();
-  const esMovil = usePortalEsMovil();
   const aniosHistorial = aniosVisiblesPortal(periodoHoy.anio);
   const [anioHistorial, setAnioHistorial] = useState<number>(periodoVista.anio);
   const anioHistorialSeguro = aniosHistorial.includes(anioHistorial)
@@ -89,19 +100,18 @@ export default function HonorariosPortalView({ cliente }: Props) {
   );
   const hayHonorariosPendientes = pendienteTotal > 0;
 
-  const tabsMovil = useMemo(() => {
-    const tabs: { id: VistaHonorariosMovil; label: string }[] = [
-      { id: "pagar", label: "Pagar" },
-      { id: "historial", label: "Historial" },
-      { id: "facturas", label: "Facturas" },
-    ];
-    if (adicionalesAnio.length > 0) {
-      tabs.push({ id: "extras", label: "Extras" });
-    }
-    return tabs;
-  }, [adicionalesAnio.length]);
-
-  const [vistaMovil, setVistaMovil] = useState<VistaHonorariosMovil>("pagar");
+  const [abrirPago, setAbrirPago] = useState(0);
+  const [abrirAntiguo, setAbrirAntiguo] = useState(0);
+  const [pagadosExtra, setPagadosExtra] = useState(0);
+  const [verTodasFacturas, setVerTodasFacturas] = useState(false);
+  const [facturasTotal, setFacturasTotal] = useState(0);
+  const { suscripcion } = useSuscripcionHonorarios(cliente.id);
+  const textoAuto = pastillaPagoAutomatico(suscripcion);
+  const avisoAuto = textoAuto ? (
+    <span className="inline-flex rounded-full bg-[#e9f7ef] px-3 py-1 text-[12px] font-semibold text-[#2f9e6b]">
+      {textoAuto}
+    </span>
+  ) : null;
 
   const lineasExtra = useMemo<LineaExtraCuenta[]>(() => {
     return extrasEsperados
@@ -138,26 +148,13 @@ export default function HonorariosPortalView({ cliente }: Props) {
   };
 
   useEffect(() => {
-    const irAHash = () => {
-      const hash = window.location.hash;
-      if (hash === "#comprobante" || hash === "#pago") {
-        setVistaMovil("pagar");
-      }
-    };
-    irAHash();
-    window.addEventListener("hashchange", irAHash);
-    return () => window.removeEventListener("hashchange", irAHash);
-  }, []);
-
-  useEffect(() => {
-    if (vistaMovil !== "pagar") return;
     const id = window.location.hash.replace("#", "");
     if (id !== "comprobante" && id !== "pago") return;
     const t = window.setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 50);
     return () => window.clearTimeout(t);
-  }, [vistaMovil]);
+  }, []);
 
   const muestraMetodosPago =
     montoPagoMes > 0 || impagos.length > 0 || lineasExtra.length > 0;
@@ -172,6 +169,11 @@ export default function HonorariosPortalView({ cliente }: Props) {
           extras={lineasExtra}
           extrasSeleccionados={extrasEnCuenta}
           onToggleExtra={toggleExtraEnCuenta}
+          abrirToken={abrirPago}
+          abrirAntiguoToken={abrirAntiguo}
+          deudaTotal={deudaNeta + totalExtraPorCobrar}
+          onComprobante={(n) => setPagadosExtra((v) => v + n)}
+          embebido
         />
       ) : (
         <SubirComprobante
@@ -335,19 +337,23 @@ export default function HonorariosPortalView({ cliente }: Props) {
     </PortalSection>
   );
 
-  const bloqueHistorialMensual = (
-    <HonorariosHistorialMensual
-      cliente={cliente}
-      periodoHoy={periodoHoy}
-      anioHistorialSeguro={anioHistorialSeguro}
-      aniosHistorial={aniosHistorial}
-      onAnioChange={setAnioHistorial}
-      defaultOpen={!esMovil}
-    />
-  );
+  const barra = mesesBarraHonorarios(cliente, anioHistorialSeguro, periodoHoy);
+  const avanceAnio = mesesBarraHonorarios(cliente, periodoHoy.anio, periodoHoy);
+  const pagadosAnio = avanceAnio.meses.filter(
+    (m) => m.estado === "a_tiempo" || m.estado === "tarde"
+  ).length;
+  const masAntiguo = [...impagos].sort(
+    (a, b) => a.periodo.anio - b.periodo.anio || a.periodo.mes - b.periodo.mes
+  )[0];
 
   const bloqueFacturas = (
-    <FacturasPortal cliente={cliente} periodoVista={periodoVista} />
+    <FacturasPortal
+      cliente={cliente}
+      periodoVista={periodoVista}
+      embebido
+      limite={verTodasFacturas ? undefined : 3}
+      onTotal={setFacturasTotal}
+    />
   );
 
   const bloqueExtrasAnio = adicionalesAnio.length > 0 && (
@@ -381,57 +387,42 @@ export default function HonorariosPortalView({ cliente }: Props) {
   );
 
   const bloqueInfo = (
-    <>
-      <PortalSection title="Información" collapsible defaultOpen={!esMovil}>
-        <p className="text-[15px] text-slate-500 leading-relaxed">
-          Los pagos con tarjeta incluyen un costo de procesamiento (comisión Stripe + IVA) para que
-          el despacho reciba el monto íntegro de honorarios. Si transfieres, sube tu comprobante
-          para agilizar la validación.
-        </p>
-      </PortalSection>
-
-      <PortalSection title="¿No ves tu factura?" collapsible defaultOpen={false}>
-        <p className="text-[15px] text-slate-500 leading-relaxed">
-          Si el ícono PDF no aparece activo, tu contador está generando la factura. En ~24 horas
-          debería estar disponible. Si después de ese tiempo aún no la ves, escríbele directamente:
-        </p>
-        <div className="mt-4">
-          <PortalContadorAsignadoCard
-            montoPendiente={deudaNeta > 0 ? fmtMxn(deudaNeta) : undefined}
-          />
-        </div>
-      </PortalSection>
-    </>
+    <div>
+      <FilaDesplegable titulo="Comisiones de pago con tarjeta">
+        Los pagos con tarjeta incluyen un costo de procesamiento (comisión Stripe + IVA) para que
+        el despacho reciba el monto íntegro de honorarios. Si transfieres, sube tu comprobante
+        para agilizar la validación.
+      </FilaDesplegable>
+      <FilaDesplegable titulo="¿No ves tu factura?">
+        Si el PDF no aparece, tu contador está generando la factura. En unas 24 horas debería
+        estar disponible. Si después de ese tiempo aún no la ves, escríbele en ¿Dudas?.
+      </FilaDesplegable>
+    </div>
   );
 
-  return (
-    <div className={`${portalPage} portal-reveal`}>
-      <StripePagoRetorno />
-
-      <PortalPageHeader
-        title="Honorarios"
-        subtitle={
-          <>
-            Estado de cuenta ·{" "}
-            <span className="font-semibold text-[var(--portal-navy)]">
-              {periodoLabel(periodoVista)}
-            </span>
-            {!esPeriodoActual && " · periodo histórico"}
-          </>
-        }
-        actions={
-          !esPeriodoActual ? (
+  const pastillasAnio =
+    aniosHistorial.length > 1 ? (
+      <div className="flex gap-1">
+        {aniosHistorial.map((anio) => {
+          const activo = anio === anioHistorialSeguro;
+          return (
             <button
+              key={anio}
               type="button"
-              onClick={irAPeriodoActual}
-              className="px-4 py-2 rounded-xl text-[15px] font-semibold bg-[var(--portal-navy)] text-white hover:bg-[var(--portal-navy-hover)]"
+              onClick={() => setAnioHistorial(anio)}
+              className={`h-7 rounded-full px-2.5 text-[12px] font-semibold ${
+                activo ? "bg-[#1a164d] text-white" : "bg-[#e8e8f0] text-[#1a164d]"
+              }`}
             >
-              Mes actual
+              {anio}
             </button>
-          ) : undefined
-        }
-      />
+          );
+        })}
+      </div>
+    ) : null;
 
+  return (
+    <div className={`${portalPage} portal-reveal !pt-0`}>
       <PortalHonorariosHero
         cliente={cliente}
         periodo={periodoVista}
@@ -441,231 +432,382 @@ export default function HonorariosPortalView({ cliente }: Props) {
         compromisoMes={compromisoMes}
         anticipoDisponible={anticipoDisponible}
         mesesImpagos={impagos.length}
+        onPagar={() => setAbrirPago((n) => n + 1)}
+        onPagarAntiguo={
+          masAntiguo ? () => setAbrirAntiguo((n) => n + 1) : undefined
+        }
+        montoMasAntiguo={masAntiguo?.saldo ?? 0}
+        pagadosAnio={Math.min(12, pagadosAnio + pagadosExtra)}
+        faltanAnio={Math.max(0, avanceAnio.pendientes - pagadosExtra)}
+        aviso={avisoAuto}
+        subtitulo={
+          <>
+            Estado de cuenta · {periodoLabel(periodoVista)}
+            {!esPeriodoActual && " · periodo histórico"}
+          </>
+        }
+        onMesActual={!esPeriodoActual ? irAPeriodoActual : undefined}
       />
+      <StripePagoRetorno />
 
-      {esMovil ? (
-        <>
-          {bloquePlan}
-          <PillPaginas
-            acento="portal"
-            scrollable
-            value={vistaMovil}
-            onChange={setVistaMovil}
-            opciones={tabsMovil.map((tab) => ({ value: tab.id, label: tab.label }))}
-            paneles={{
-              pagar: (
-                <div className="space-y-6">
-                  {bloquePago}
-                  {bloqueTrabajoAdicional}
-                </div>
-              ),
-              facturas: bloqueFacturas,
-              extras: bloqueExtrasAnio,
-              historial: (
-                <div className="space-y-6">
-                  {bloqueHistorialMensual}
-                  {bloqueInfo}
-                </div>
-              ),
-            }}
+      <div className="space-y-3">
+        <AvisoCobroFallido suscripcion={suscripcion} />
+        <div>
+          <PortalSectionTitle icon={<IconoBillete />}>Tu plan</PortalSectionTitle>
+          <CardTuPlan cliente={cliente} />
+        </div>
+        <OfertaPagoAutomatico cliente={cliente} suscripcion={suscripcion} />
+
+        <div>
+          <PortalSectionTitle icon={<IconoCartera />}>Por pagar</PortalSectionTitle>
+          <section className={CARD}>
+            {bloquePago || (
+              <p className="text-[14px] text-[#6b6b85]">No tienes meses por pagar.</p>
+            )}
+            {bloqueTrabajoAdicional}
+            {bloqueExtrasAnio}
+          </section>
+        </div>
+
+        <div>
+          <PortalSectionTitle icon={<IconoGrafica />} action={pastillasAnio}>
+            Historial
+          </PortalSectionTitle>
+          <section className={CARD}>
+            <PortalResumenAnioBarras
+              meses={barra.meses}
+              pendientes={barra.pendientes}
+              alDia="Sin meses pendientes de honorarios."
+            />
+          </section>
+        </div>
+
+        <div>
+          <PortalSectionTitle
+            icon={<IconoDocumento />}
+            action={
+              facturasTotal > 3 && !verTodasFacturas ? (
+                <button
+                  type="button"
+                  onClick={() => setVerTodasFacturas(true)}
+                  className="text-[13px] font-semibold text-[#1a164d]"
+                >
+                  Ver todas ›
+                </button>
+              ) : null
+            }
+          >
+            Facturas
+          </PortalSectionTitle>
+          <section className={CARD}>{bloqueFacturas}</section>
+        </div>
+
+        <div>
+          <PortalSectionTitle icon={<IconoInfo />}>Información</PortalSectionTitle>
+          <section className={CARD}>{bloqueInfo}</section>
+        </div>
+
+        <div>
+          <PortalSectionTitle icon={<IconoChat />}>¿Dudas?</PortalSectionTitle>
+          <PortalContadorAsignadoCard
+            montoPendiente={deudaNeta > 0 ? fmtMxn(deudaNeta) : undefined}
           />
-        </>
-      ) : (
-        <>
-          {bloquePlan}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            <div className="lg:col-span-2 space-y-6 min-w-0">
-              {bloquePago}
-              {bloqueTrabajoAdicional}
-              {bloqueFacturas}
-              {bloqueExtrasAnio}
-            </div>
-            <div className="space-y-6 min-w-0">
-              {bloqueHistorialMensual}
-              {bloqueInfo}
-            </div>
-          </div>
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }
 
-function HonorariosHistorialMensual({
-  cliente,
-  periodoHoy,
-  anioHistorialSeguro,
-  aniosHistorial,
-  onAnioChange,
-  defaultOpen,
-}: {
-  cliente: Cliente;
-  periodoHoy: { mes: number; anio: number };
-  anioHistorialSeguro: number;
-  aniosHistorial: number[];
-  onAnioChange: (anio: number) => void;
-  defaultOpen: boolean;
-}) {
-  const paneles = Object.fromEntries(
-    aniosHistorial.map((anio) => [
-      String(anio),
-      <ListaHistorialAnio
-        key={anio}
-        cliente={cliente}
-        periodoHoy={periodoHoy}
-        anio={anio}
-      />,
-    ])
-  );
-
-  return (
-    <PortalSection
-      title={`Historial ${anioHistorialSeguro}`}
-      collapsible
-      defaultOpen={defaultOpen}
-    >
-      <p className="text-[13px] text-slate-500 flex items-center gap-1.5 mb-3">
-        <span className="inline-flex p-1 rounded bg-emerald-50 text-emerald-600 border border-emerald-100">
-          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        </span>
-        Icono PDF = factura del despacho
-      </p>
-      {aniosHistorial.length > 1 ? (
-        <PillPaginas
-          acento="portal"
-          size="sm"
-          scrollable
-          value={String(anioHistorialSeguro)}
-          onChange={(v) => onAnioChange(Number(v))}
-          opciones={aniosHistorial.map((a) => ({
-            value: String(a),
-            label: String(a),
-          }))}
-          paneles={paneles}
-        />
-      ) : (
-        <ListaHistorialAnio
-          cliente={cliente}
-          periodoHoy={periodoHoy}
-          anio={anioHistorialSeguro}
-        />
-      )}
-    </PortalSection>
-  );
+function plazoFechaLimite(fechaPago: string) {
+  const meses = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const ultimo = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+  const dia = Math.min(Math.max(Number(fechaPago) || 1, 1), ultimo);
+  const limite = new Date(hoy.getFullYear(), hoy.getMonth(), dia);
+  const diaPrev = Math.min(dia, new Date(hoy.getFullYear(), hoy.getMonth(), 0).getDate());
+  const anterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, diaPrev);
+  const ciclo = Math.max(1, Math.round((limite.getTime() - anterior.getTime()) / 86_400_000));
+  const pasados = Math.round((hoy.getTime() - anterior.getTime()) / 86_400_000);
+  const progreso = Math.min(1, Math.max(0, pasados / ciclo));
+  const diff = Math.round((limite.getTime() - hoy.getTime()) / 86_400_000);
+  const dias = Math.abs(diff);
+  const unidad = dias === 1 ? "día" : "días";
+  const base = { mes: meses[hoy.getMonth()], dia, progreso };
+  if (diff < 0) {
+    return { ...base, color: "#c0392b", texto: `Venció hace ${dias} ${unidad}` };
+  }
+  return {
+    ...base,
+    color: diff > 5 ? "#2f9e6b" : "#F28C28",
+    texto: diff === 0 ? "Vence hoy" : diff === 1 ? "Falta 1 día" : `Faltan ${diff} días`,
+  };
 }
 
-function ListaHistorialAnio({
-  cliente,
-  periodoHoy,
-  anio,
-}: {
-  cliente: Cliente;
-  periodoHoy: { mes: number; anio: number };
-  anio: number;
-}) {
+function CardTuPlan({ cliente }: { cliente: Cliente }) {
+  const plan = honorarioPlanMensual(cliente);
+  const conTarjeta = calcularCobroHonorarios(plan).total;
+  const [agregar, setAgregar] = useState(false);
+  const [serviciosAbiertos, setServiciosAbiertos] = useState(false);
+  const contratados = serviciosContratados(cliente);
+
+  const plazo = plazoFechaLimite(cliente.fechaPago);
+
   return (
-      <div className="space-y-1.5 max-h-[min(28rem,70vh)] overflow-y-auto pr-1">
-        {(() => {
-          const items = MESES_NOM.map((_m, i) => i).filter((i) => {
-            const p = { mes: i, anio };
-            if (!clienteActivoEnPeriodo(cliente, p)) return false;
-            if (anio === periodoHoy.anio && periodoKey(p) > periodoKey(periodoHoy))
-              return false;
-            return true;
-          });
-          if (items.length === 0) {
-            return (
-              <p className="text-[15px] text-slate-400 text-center py-8 px-2 leading-relaxed">
-                Sin movimientos en {anio}.
-                <br />
-                Tu cuenta inició en{" "}
-                {periodoLabel({ mes: cliente.inicioMes, anio: Number(cliente.inicioAnio) })}.
-              </p>
-            );
-          }
-          return null;
-        })()}
-        {MESES_NOM.map((m, i) => {
-          const p = { mes: i, anio };
-          if (!clienteActivoEnPeriodo(cliente, p)) return null;
-          if (anio === periodoHoy.anio && periodoKey(p) > periodoKey(periodoHoy))
-            return null;
-
-          const pagado = estaPagado(cliente, p);
-          const parcial = tienePagoParcial(cliente, p);
-          const descMes = getDescuentoMes(cliente, p);
-          const monto =
-            pagado || parcial ? getMontoMes(cliente, p) : getCompromisoMes(cliente, p);
-          const esMesActual = anio === periodoHoy.anio && i === periodoHoy.mes;
-          const pendienteActual = !pagado && esMesActual;
-          const pendienteAtrasado = !pagado && !esMesActual;
-
-          const contenedorCls = pagado
-            ? "bg-slate-50"
-            : pendienteActual
-              ? "bg-amber-50"
-              : pendienteAtrasado
-                ? "bg-red-50"
-                : "bg-slate-50";
-
-          const bulletCls = pagado
-            ? "bg-emerald-500"
-            : pendienteActual
-              ? "bg-amber-500"
-              : parcial
-                ? "bg-amber-500"
-                : "bg-red-400";
-
-          const estadoTextoCls = pagado
-            ? "text-emerald-600"
-            : pendienteActual
-              ? "text-amber-600"
-              : parcial
-                ? "text-amber-600"
-                : "text-red-500";
-
-          return (
-            <div
-              key={m}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl ${contenedorCls}`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <div className={`w-2 h-2 shrink-0 rounded-full ${bulletCls}`} />
-                <div className="min-w-0">
-                  <span className="text-[15px] font-semibold text-slate-800 truncate block">
-                    {m}
-                  </span>
-                  {descMes && (
-                    <span
-                      className="text-[13px] text-rose-600 truncate block max-w-[120px]"
-                      title={descMes.motivo}
-                    >
-                      {descMes.tipo === "porcentaje"
-                        ? `-${descMes.valor}%`
-                        : `-${fmtMxn(getMontoDescuento(cliente, p))}`}{" "}
-                      · {descMes.motivo}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 ml-1">
-                <div className="text-right">
-                  <p className="text-[15px] font-semibold text-slate-800 tabular-nums">{fmtMxn(monto)}</p>
-                  <p
-                    className={`text-[13px] font-semibold ${estadoTextoCls}`}
-                  >
-                    {pagado ? "Pagado" : parcial ? "Parcial" : "Pendiente"}
-                  </p>
-                </div>
-                <FacturaHistorialIcono
-                  clienteId={cliente.id}
-                  periodo={p}
-                  pagado={pagado}
-                />
-              </div>
-            </div>
-          );
-        })}
+    <section className={`${CARD} !px-[14px] !py-3`}>
+      <div className="flex flex-nowrap items-center gap-2">
+        <PortalRingProgress
+          size={64}
+          stroke={6}
+          value={Math.round(plazo.progreso * 100)}
+          color={plazo.color}
+          trackColor="#eef0f4"
+          arc="gauge"
+          durationMs={800}
+          aria-label={`${plazo.dia} ${plazo.mes}`}
+        >
+          <span className="text-[18px] font-extrabold leading-none tabular-nums text-[#1a164d]">
+            {plazo.dia}
+          </span>
+          <span className="mt-0.5 text-[10px] leading-none text-[#8a8aa0]">{plazo.mes}</span>
+        </PortalRingProgress>
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-bold leading-tight text-[#1a164d]">Fecha límite de pago</p>
+          <p className="mt-1 text-[12px] leading-none text-[#8a8aa0]">Cada mes</p>
+          <p className="mt-1 text-[13px] font-semibold leading-none" style={{ color: plazo.color }}>
+            {plazo.texto}
+          </p>
+        </div>
+        <div className="ml-auto w-[46%] shrink-0 text-right">
+          <p className="flex items-baseline justify-end gap-1 leading-none">
+            <span className="text-[22px] font-extrabold tabular-nums text-[#1a164d]">
+              {fmtMxn(plan, 2)}
+            </span>
+            <span className="text-[12px] text-[#8a8aa0]">mensual</span>
+          </p>
+          <span className="mt-1 inline-flex rounded-full bg-[#e9f7ef] px-2 py-0.5 text-[11px] font-semibold text-[#2f9e6b]">
+            Transferencia
+          </span>
+          <p className="mt-1 text-[11px] leading-tight text-[#8a8aa0]">
+            Con tarjeta: {fmtMxn(conTarjeta, 2)} (incluye comisión)
+          </p>
+        </div>
       </div>
+
+      <div className="mt-2.5 border-t border-[#eef0f4]">
+        <button
+          type="button"
+          onClick={() => setServiciosAbiertos((v) => !v)}
+          aria-expanded={serviciosAbiertos}
+          className="flex h-10 w-full items-center justify-between"
+        >
+          <span className="text-[13px] font-bold text-[#1a164d]">
+            Tus servicios ({contratados.length})
+          </span>
+          <ChevronDown
+            size={16}
+            strokeWidth={2}
+            aria-hidden
+            className={`text-[#6b6b85] transition-transform duration-200 motion-reduce:transition-none ${
+              serviciosAbiertos ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+        <div
+          className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
+            serviciosAbiertos ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div className="flex items-center gap-4 pb-0.5">
+              <ul className="min-w-0 flex-1 space-y-1">
+                {contratados.map((nombre) => (
+                  <li key={nombre} className="flex items-start gap-1.5 text-[13px] leading-4 text-[#1a164d]">
+                    <span className="text-[#2f9e6b]" aria-hidden>
+                      ✓
+                    </span>
+                    <span className="min-w-0">{nombre}</span>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => setAgregar(true)}
+                className={`${CLASE_PULSO} shrink-0 rounded-[12px] bg-[#1a164d] px-3.5 py-2 text-[14px] font-semibold text-white`}
+              >
+                + Agregar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <PortalAgregarServicio
+        cliente={cliente}
+        abierto={agregar}
+        onCerrar={() => setAgregar(false)}
+      />
+    </section>
   );
 }
+
+function FilaPlan({
+  etiqueta,
+  children,
+  ultima = false,
+}: {
+  etiqueta: string;
+  children: ReactNode;
+  ultima?: boolean;
+}) {
+  return (
+    <div
+      className={`flex min-h-11 items-center justify-between gap-3 ${
+        ultima ? "" : "border-b border-[#eef0f4]"
+      }`}
+    >
+      <span className="text-[14px] text-[#6b6b85]">{etiqueta}</span>
+      <span className="flex shrink-0 items-center gap-2">{children}</span>
+    </div>
+  );
+}
+
+function IconoBillete() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M6 12h.01M18 12h.01" />
+    </svg>
+  );
+}
+
+function FilaDesplegable({
+  titulo,
+  children,
+}: {
+  titulo: string;
+  children: ReactNode;
+}) {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <div className="border-b border-[#eef0f4] last:border-b-0">
+      <button
+        type="button"
+        onClick={() => setAbierta((v) => !v)}
+        aria-expanded={abierta}
+        className="flex h-[52px] w-full items-center justify-between gap-3 text-left"
+      >
+        <span className="text-[14px] font-semibold text-[#1a164d]">{titulo}</span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          className={`shrink-0 text-[#8a8aa0] transition-transform duration-200 ${abierta ? "rotate-180" : ""}`}
+          aria-hidden
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {abierta ? (
+        <p className="pb-3 text-[13px] leading-relaxed text-[#6b6b85]">{children}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function IconoCartera() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <rect x="2" y="7" width="20" height="14" rx="2" />
+      <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+    </svg>
+  );
+}
+function IconoGrafica() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M4 19V5" />
+      <path d="M4 19h16" />
+      <path d="M8 16v-5" />
+      <path d="M12 16V8" />
+      <path d="M16 16v-3" />
+    </svg>
+  );
+}
+function IconoDocumento() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  );
+}
+function IconoInfo() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6" />
+      <path d="M12 8h.01" />
+    </svg>
+  );
+}
+function IconoChat() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 1 1 18 0z" />
+    </svg>
+  );
+}
+
+function mesesBarraHonorarios(
+  cliente: Cliente,
+  anio: number,
+  hoy: { mes: number; anio: number }
+): { meses: { mes: number; label: string; estado: EstadoMesBarra }[]; pendientes: number } {
+  const cobrables = listarMesesCobrables(cliente, { mes: 11, anio }).filter(
+    (m) => m.periodo.anio === anio
+  );
+  const porMes = new Map(cobrables.map((m) => [m.periodo.mes, m]));
+  const meses: { mes: number; label: string; estado: EstadoMesBarra }[] = [];
+  let pendientes = 0;
+  for (let mes = 0; mes < 12; mes++) {
+    const label = MESES_NOM[mes]?.slice(0, 1) ?? String(mes + 1);
+    const periodo = { mes, anio };
+    if (anio === hoy.anio && mes > hoy.mes) {
+      meses.push({ mes, label, estado: "futuro" });
+      continue;
+    }
+    const row = porMes.get(mes);
+    if (!row || row.compromiso <= 0) {
+      meses.push({ mes, label, estado: "sin_cuota" });
+      continue;
+    }
+    if (!row.pagadoCompleto) {
+      pendientes += 1;
+      meses.push({ mes, label, estado: "pendiente" });
+      continue;
+    }
+    const fechaPago = getFechaPagoHonorarios(cliente, periodo);
+    const limite = getFechaLimiteDate(cliente, periodo);
+    const pagoMs = fechaPago ? new Date(`${fechaPago}T12:00:00`).getTime() : null;
+    const limiteMs = new Date(
+      limite.getFullYear(),
+      limite.getMonth(),
+      limite.getDate(),
+      23,
+      59,
+      59
+    ).getTime();
+    meses.push({
+      mes,
+      label,
+      estado: pagoMs != null && pagoMs <= limiteMs ? "a_tiempo" : "tarde",
+    });
+  }
+  return { meses, pendientes };
+}
+

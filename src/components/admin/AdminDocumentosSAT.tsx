@@ -23,6 +23,7 @@ export default function AdminDocumentosSAT({
     cliente.satPortal?.opinionAutorizadaEnSat === true
   );
   const [guardandoFlag, setGuardandoFlag] = useState(false);
+  const [marcando, setMarcando] = useState(false);
 
   const docs = cliente.satPortal?.documentos;
   const opinion = cliente.satPortal?.opinionPublica;
@@ -59,6 +60,27 @@ export default function AdminDocumentosSAT({
       alert(e instanceof Error ? e.message : "No se pudo subir el archivo.");
     } finally {
       setSubiendo(null);
+    }
+  }
+
+  async function marcarOpinion(resultado: "positiva" | "negativa") {
+    setMarcando(true);
+    try {
+      const res = await fetch("/api/admin/clientes/documentos-sat", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clienteId: cliente.id,
+          opinionMarcada: resultado,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Error al guardar.");
+      if (data.cliente) onClienteActualizado(data.cliente);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Error.");
+    } finally {
+      setMarcando(false);
     }
   }
 
@@ -179,6 +201,34 @@ export default function AdminDocumentosSAT({
                   ) : (
                     <p className="text-[10px] font-bold text-slate-400">Sin archivo</p>
                   )}
+                  {tipo === "opinion" ? (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={marcando}
+                        onClick={() => void marcarOpinion("positiva")}
+                        className={`flex-1 rounded-lg py-1.5 text-[10px] font-black uppercase ${
+                          cliente.satPortal?.opinionMarcada === "positiva"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        Positiva
+                      </button>
+                      <button
+                        type="button"
+                        disabled={marcando}
+                        onClick={() => void marcarOpinion("negativa")}
+                        className={`flex-1 rounded-lg py-1.5 text-[10px] font-black uppercase ${
+                          cliente.satPortal?.opinionMarcada === "negativa"
+                            ? "bg-red-600 text-white"
+                            : "bg-red-50 text-red-700"
+                        }`}
+                      >
+                        Negativa
+                      </button>
+                    </div>
+                  ) : null}
                   <label className="block">
                     <span className="sr-only">Subir {tipo}</span>
                     <input

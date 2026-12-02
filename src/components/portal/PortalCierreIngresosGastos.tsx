@@ -15,10 +15,11 @@ import {
   cierreContableCapturado,
   formatMontoImpuesto,
 } from "@/lib/cumplimiento";
+import PortalSectionTitle from "@/components/portal/ui/PortalSectionTitle";
 
-const W = 760;
-const H = 220;
-const PAD = { top: 16, right: 12, bottom: 22, left: 48 };
+const W = 360;
+const H = 148;
+const PAD = { top: 18, right: 10, bottom: 26, left: 10 };
 
 const MESES_CORTOS = [
   "Ene",
@@ -185,16 +186,29 @@ export default function PortalCierreIngresosGastos({
       label: m.label,
       mes: m.mes,
     }));
-    const ptsCapturados = pts.filter((_, i) => meses[i].capturado);
-    const linea = curvaSuave(ptsCapturados);
-    let area = "";
-    if (ptsCapturados.length === 1) {
-      const p = ptsCapturados[0];
-      area = `M ${p.x - 10} ${yZero} L ${p.x - 10} ${p.y} L ${p.x + 10} ${p.y} L ${p.x + 10} ${yZero} Z`;
-    } else if (ptsCapturados.length > 1) {
-      area = `${linea} L ${ptsCapturados[ptsCapturados.length - 1].x} ${yZero} L ${ptsCapturados[0].x} ${yZero} Z`;
-    }
-    return { yTicks, pts, ptsCapturados, linea, area, yZero };
+    const grupos: Punto[][] = [];
+    let actual: Punto[] = [];
+    pts.forEach((p, i) => {
+      if (meses[i].capturado) actual.push(p);
+      else if (actual.length) {
+        grupos.push(actual);
+        actual = [];
+      }
+    });
+    if (actual.length) grupos.push(actual);
+    const trazos = grupos.map((g) => {
+      const linea = curvaSuave(g);
+      let area = "";
+      if (g.length === 1) {
+        const p = g[0];
+        area = `M ${p.x - 8} ${yZero} L ${p.x - 8} ${p.y} L ${p.x + 8} ${p.y} L ${p.x + 8} ${yZero} Z`;
+      } else if (g.length > 1) {
+        area = `${linea} L ${g[g.length - 1].x} ${yZero} L ${g[0].x} ${yZero} Z`;
+      }
+      return { linea, area };
+    });
+    const ultimoMes = [...meses].reverse().find((m) => m.capturado)?.mes ?? -1;
+    return { yTicks, pts, trazos, yZero, ultimoMes };
   }, [capturados, meses, progreso]);
 
   const utilidadAnual = capturados.reduce((a, m) => a + m.utilidad, 0);
@@ -207,23 +221,26 @@ export default function PortalCierreIngresosGastos({
   if (capturados.length === 0) return null;
 
   return (
+    <div>
+    <PortalSectionTitle
+      icon={
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M3 3v18h18" />
+          <path d="M7 14l4-4 3 3 5-6" />
+        </svg>
+      }
+    >
+      Utilidad {anio}
+    </PortalSectionTitle>
     <div
       ref={containerRef}
-      className="bg-white rounded-[2rem] border border-slate-50 shadow-sm px-4 sm:px-5 pt-5 pb-3"
+      className="bg-white rounded-[20px] px-3.5 pt-4 pb-3 shadow-[var(--portal-shadow-card)]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
         <div className="min-w-0">
-          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">
-            Ingresos, gastos y utilidad
-          </p>
-          <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">
-            Utilidad {anio}
-          </h2>
           <p
-            className={`mt-2 text-2xl font-black tabular-nums leading-none bg-clip-text text-transparent bg-gradient-to-r ${
-              utilidadAnual < 0
-                ? "from-red-700 via-rose-600 to-orange-500"
-                : "from-blue-900 via-indigo-700 to-violet-600"
+            className={`text-[22px] font-extrabold tabular-nums leading-none ${
+              utilidadAnual < 0 ? "text-[#c0392b]" : "text-[#1a164d]"
             }`}
           >
             {formatMontoImpuesto(utilidadAnual)}
@@ -284,61 +301,26 @@ export default function PortalCierreIngresosGastos({
           >
             <defs>
               <linearGradient id={`grad-ut-${uid}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#a855f7" stopOpacity={0.6} />
-                <stop offset="55%" stopColor="#9333ea" stopOpacity={0.32} />
-                <stop offset="100%" stopColor="#a855f7" stopOpacity={0.02} />
-              </linearGradient>
-              <linearGradient id={`line-ut-${uid}`} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#9333ea" />
-                <stop offset="100%" stopColor="#c026d3" />
+                <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.12} />
+                <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
               </linearGradient>
             </defs>
 
-            {chart.yTicks.map((tick) => (
-              <g key={tick.t}>
-                <line
-                  x1={PAD.left}
-                  y1={tick.y}
-                  x2={W - PAD.right}
-                  y2={tick.y}
-                  stroke="#f1f5f9"
-                  strokeWidth={1}
+            {chart.trazos.map((trazo, i) => (
+              <g key={`trazo-${i}`}>
+                {trazo.area ? (
+                  <path d={trazo.area} fill={`url(#grad-ut-${uid})`} />
+                ) : null}
+                <path
+                  d={trazo.linea}
+                  fill="none"
+                  stroke="#7c3aed"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-                <text
-                  x={PAD.left - 10}
-                  y={tick.y + 4}
-                  textAnchor="end"
-                  className="fill-slate-400 text-[10px] font-bold"
-                >
-                  {tick.label}
-                </text>
               </g>
             ))}
-
-            <line
-              x1={PAD.left}
-              y1={chart.yZero}
-              x2={W - PAD.right}
-              y2={chart.yZero}
-              stroke="#cbd5e1"
-              strokeWidth={1.25}
-            />
-
-            {chart.area && (
-              <path d={chart.area} fill={`url(#grad-ut-${uid})`} />
-            )}
-
-            <path
-              d={chart.linea}
-              fill="none"
-              stroke={`url(#line-ut-${uid})`}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{
-                filter: "drop-shadow(0 2px 6px rgba(139, 92, 246, 0.38))",
-              }}
-            />
 
             {chart.pts.map((p, i) => (
               <text
@@ -346,9 +328,7 @@ export default function PortalCierreIngresosGastos({
                 x={p.x}
                 y={H - 4}
                 textAnchor="middle"
-                className={`text-[9px] font-black uppercase ${
-                  meses[i].capturado ? "fill-slate-500" : "fill-slate-300"
-                }`}
+                className="fill-[#8a8aa0] text-[10px]"
               >
                 {p.label}
               </text>
@@ -357,30 +337,28 @@ export default function PortalCierreIngresosGastos({
             {chart.pts.map((p, i) => {
               if (!meses[i].capturado) return null;
               const esActivo = hoverMes === i || mesSeleccionado === i;
+              const esUltimo = meses[i].mes === chart.ultimoMes;
+              const r = esUltimo ? 4 : 2.5;
               return (
                 <g key={`radar-${i}`}>
+                  {esUltimo ? (
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={r}
+                      fill="#7c3aed"
+                      style={{
+                        transformOrigin: `${p.x}px ${p.y}px`,
+                        transformBox: "fill-box",
+                        animation: "rdcPulsoUtilidad 1.6s ease-out infinite",
+                      }}
+                    />
+                  ) : null}
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={6}
-                    fill="#a855f7"
-                    opacity={0.55}
-                    style={{
-                      transformOrigin: `${p.x}px ${p.y}px`,
-                      animation: `radarPulse 2.4s ease-out ${i * 0.18}s infinite`,
-                    }}
-                  />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={esActivo ? 5.5 : 4}
-                    fill={esActivo ? "#9333ea" : "#a855f7"}
-                    stroke="white"
-                    strokeWidth={2}
-                    style={{
-                      transition: "r 0.18s ease, fill 0.18s ease",
-                      filter: "drop-shadow(0 0 6px rgba(168, 85, 247, 0.55))",
-                    }}
+                    r={esActivo ? r + 1.5 : r}
+                    fill="#7c3aed"
                   />
                 </g>
               );
@@ -458,21 +436,15 @@ export default function PortalCierreIngresosGastos({
       </p>
 
       <style jsx global>{`
-        @keyframes radarPulse {
-          0% {
-            transform: scale(0.8);
-            opacity: 0.6;
-          }
-          70% {
-            transform: scale(2.4);
-            opacity: 0;
-          }
-          100% {
-            transform: scale(2.4);
-            opacity: 0;
-          }
+        @keyframes rdcPulsoUtilidad {
+          0% { transform: scale(1); opacity: 0.5; }
+          100% { transform: scale(2.2); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          circle[style*="rdcPulsoUtilidad"] { animation: none !important; }
         }
       `}</style>
+    </div>
     </div>
   );
 }

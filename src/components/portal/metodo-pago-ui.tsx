@@ -101,10 +101,16 @@ export function ModalPagoSheet({
   titulo,
   onClose,
   children,
+  sinPie = false,
+  completa = false,
 }: {
   titulo: string;
   onClose: () => void;
   children: ReactNode;
+  /** La ventana de Honorarios cierra solo con la X. */
+  sinPie?: boolean;
+  /** Hoja a altura de la pantalla en el teléfono. */
+  completa?: boolean;
 }) {
   useScrollLock(true);
   useEffect(() => {
@@ -131,7 +137,7 @@ export function ModalPagoSheet({
         className="absolute inset-0 bg-slate-900/50 backdrop-blur-md"
       />
 
-      <div className="rdc-portal rdc-sheet-anim rdc-sheet-up relative w-full sm:max-w-lg max-h-[min(92vh,720px)] flex flex-col sm:rounded-2xl overflow-hidden bg-white dark:bg-slate-900 animate-in slide-in-from-bottom-8 fade-in duration-300 sm:zoom-in-95">
+      <div className={`rdc-portal rdc-sheet-anim rdc-sheet-up relative w-full sm:max-w-lg max-h-[min(92vh,720px)] flex flex-col sm:rounded-2xl overflow-hidden animate-in slide-in-from-bottom-8 fade-in duration-300 sm:zoom-in-95 ${completa ? "h-[100dvh] sm:h-auto" : ""} ${sinPie ? "bg-[#f5f5f9]" : "bg-white dark:bg-slate-900"}`}>
         <div className="rdc-sheet-handle mt-2.5 mb-0 sm:hidden shrink-0" aria-hidden />
 
         <div className="shrink-0 px-5 pt-4 pb-3 sm:px-6 sm:pt-6 flex items-start justify-between gap-3">
@@ -144,17 +150,28 @@ export function ModalPagoSheet({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
+            className={
+              sinPie
+                ? "flex h-9 w-9 shrink-0 items-center justify-center text-[#8a8aa0]"
+                : "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fff1f0] text-[#c0392b] transition-colors"
+            }
             aria-label="Cerrar ventana de pago"
           >
             <CloseIcon />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5 bg-[#f2f2f7] dark:bg-slate-950">
+        <div
+          className={`flex-1 overflow-y-auto overscroll-contain px-5 pt-4 sm:px-6 sm:pt-5 ${
+            sinPie
+              ? "bg-[#f5f5f9] pb-[max(1rem,env(safe-area-inset-bottom))]"
+              : "bg-[#f2f2f7] pb-4 dark:bg-slate-950 sm:pb-5"
+          }`}
+        >
           {children}
         </div>
 
+        {sinPie ? null : (
         <div className="shrink-0 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 border-t border-slate-100 dark:border-white/10 pt-2">
           <button
             type="button"
@@ -164,6 +181,7 @@ export function ModalPagoSheet({
             Cerrar
           </button>
         </div>
+        )}
       </div>
     </div>
   );

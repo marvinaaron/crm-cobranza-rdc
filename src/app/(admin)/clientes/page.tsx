@@ -16,6 +16,7 @@ import { montoMensualPresupuesto } from '@/lib/presupuestos';
 import EmailInput from '@/components/EmailInput';
 import ModalAccesoPortal from '@/components/admin/ModalAccesoPortal';
 import ClienteCardMovil from '@/components/admin/ClienteCardMovil';
+import PildoraPagoAutomatico from '@/components/admin/PildoraPagoAutomatico';
 import {
   regimenesParaPersona,
   etiquetaRegimenCliente,
@@ -1059,7 +1060,7 @@ export default function CRMClientes() {
                       <div className="flex items-center gap-3 min-w-0">
                         <AvatarCliente cliente={cli} size="sm" />
                         <div className="min-w-0">
-                          <div className="font-semibold text-[15px] text-slate-900 group-hover:text-violet-700 transition-colors leading-tight truncate">{cli.razonSocial}</div>
+                          <div className="font-semibold text-[15px] text-slate-900 group-hover:text-violet-700 transition-colors leading-tight truncate">{cli.razonSocial}<PildoraPagoAutomatico clienteId={cli.id} /></div>
                           <div className="text-[12px] font-mono text-slate-500 uppercase mt-0.5 tracking-wide truncate">{cli.rfc}</div>
                           {alertas.length > 0 ? (
                             <p className="mt-0.5 text-[12px] text-rose-600 dark:text-rose-400">Falta {alertas.join(", ")}</p>

@@ -8,8 +8,13 @@ import {
   marcarSesionStripeProcesada,
   sesionStripeYaProcesada,
 } from "@/lib/stripe-sesiones-procesadas";
-import type { Periodo } from "@/lib/clientes";
-import PortalConfirmacionExito from "@/components/portal/PortalConfirmacionExito";
+import {
+  getDeudaNetaHonorarios,
+  getPeriodoHoy,
+  getTotalExtraPorCobrar,
+  type Periodo,
+} from "@/lib/clientes";
+import PortalCelebracionPago from "@/components/portal/PortalCelebracionPago";
 
 type PagoVerificado = {
   periodo: Periodo;
@@ -18,7 +23,7 @@ type PagoVerificado = {
 
 export default function StripePagoRetorno() {
   const searchParams = useSearchParams();
-  const { registrarPago, registrarAbonoExtraEsperado } = useClientes();
+  const { registrarPago, registrarAbonoExtraEsperado, listaClientes } = useClientes();
   const { cliente } = usePortalAuth();
   const procesadoRef = useRef(false);
   const [mensaje, setMensaje] = useState<{
@@ -148,8 +153,19 @@ export default function StripePagoRetorno() {
   if (!mensaje) return null;
 
   if (mensaje.tipo === "ok") {
+    const actual = listaClientes.find((c) => c.id === cliente?.id);
+    const hoy = getPeriodoHoy();
+    const alCorriente = actual
+      ? getDeudaNetaHonorarios(actual, hoy) <= 0 && getTotalExtraPorCobrar(actual) <= 0
+      : false;
     return (
-      <PortalConfirmacionExito titulo="Pago recibido" detalle={mensaje.texto} />
+      <PortalCelebracionPago
+        titulo={
+          alCorriente
+            ? "¡Estás al corriente! 🎉"
+            : "¡Listo! Tu pago está en revisión 🎉"
+        }
+      />
     );
   }
 

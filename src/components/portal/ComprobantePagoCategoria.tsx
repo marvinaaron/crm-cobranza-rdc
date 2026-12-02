@@ -7,67 +7,46 @@ import { useConfirm } from "@/components/ConfirmProvider";
 import {
   type CategoriaId,
   CATEGORIA_META,
-  formatFechaCumplimiento,
-  esArchivoXml,
   getComprobantePagoCategoria,
+  getFechaLimiteCategoria,
+  limiteVencido,
   pagoValidadoCategoria,
 } from "@/lib/cumplimiento";
 import { ACCEPT_COMPROBANTE, prepararArchivoComprobante } from "@/lib/archivos";
 import ModalDocumentoPortal from "@/components/portal/ModalDocumentoPortal";
-import { PortalInfoBoton } from "@/components/portal/PortalGloboInfo";
 import PortalConfirmacionExito from "@/components/portal/PortalConfirmacionExito";
-import AnimacionCargaArchivo, {
-  useFaseCargaArchivo,
-} from "@/components/AnimacionCargaArchivo";
+import { useFaseCargaArchivo } from "@/components/AnimacionCargaArchivo";
+import { CLASE_PULSO } from "@/components/portal/BotonPulso";
 
 type Variante = "blue" | "emerald" | "violet";
 
-const VAR_BTN: Record<Variante, string> = {
-  blue: "border-[var(--portal-navy-border)] text-[var(--portal-navy)] hover:bg-[var(--portal-navy-soft)]",
-  emerald: "border-emerald-200 text-emerald-700 hover:bg-emerald-50",
-  violet: "border-violet-200 text-violet-700 hover:bg-violet-50",
-};
+const IconoEnviar = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="m22 2-7 20-4-9-9-4Z" />
+    <path d="M22 2 11 13" />
+  </svg>
+);
 
-const VAR_OK_BG: Record<Variante, string> = {
-  blue: "bg-[var(--portal-navy-soft)] border-[var(--portal-navy-border)]",
-  emerald: "bg-emerald-50/70 border-emerald-100",
-  violet: "bg-violet-50/70 border-violet-100",
-};
+const FlechaAbajoIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M12 5v14" />
+    <path d="m6 13 6 6 6-6" />
+  </svg>
+);
 
-const VAR_OK_LABEL: Record<Variante, string> = {
-  blue: "text-[var(--portal-navy)]",
-  emerald: "text-emerald-700",
-  violet: "text-violet-700",
-};
-
-const VAR_ICON: Record<Variante, string> = {
-  blue: "bg-[var(--portal-navy-muted)] text-[var(--portal-navy)]",
-  emerald: "bg-emerald-100 text-emerald-700",
-  violet: "bg-violet-100 text-violet-700",
-};
-
-const FileIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-    <polyline points="14 2 14 8 20 8" />
+const SubirIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M12 16V4" />
+    <path d="m7 9 5-5 5 5" />
+    <path d="M5 20h14" />
   </svg>
 );
 
 const CheckIcon = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="20"
+    height="20"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -87,16 +66,23 @@ type Props = {
   titulo?: string;
   detalle?: string;
   ocultarCategoria?: boolean;
+  /** Plazo vencido y sin comprobante: pide línea nueva en lugar de subir pago. */
+  lineaVencida?: boolean;
+  solicitudEnviada?: boolean;
+  onSolicitarLinea?: () => void;
+  /** El botón de subir vive en el hero. Aquí queda el input y, si aplica, la línea extemporánea. */
+  ocultarSubida?: boolean;
 };
 
 export default function ComprobantePagoCategoria({
   clienteId,
   periodo,
   categoria,
-  variante,
-  titulo,
-  detalle,
   ocultarCategoria = false,
+  lineaVencida = false,
+  solicitudEnviada = false,
+  onSolicitarLinea,
+  ocultarSubida = false,
 }: Props) {
   const {
     getCumplimientoPeriodo,
@@ -115,7 +101,8 @@ export default function ComprobantePagoCategoria({
   const registro = getCumplimientoPeriodo(clienteId, periodo);
   const comprobante = getComprobantePagoCategoria(registro, categoria);
   const validado = pagoValidadoCategoria(registro, categoria);
-  const fechaValidacion = registro?.pagoValidadoCategorias?.[categoria];
+  const fechaLimite = registro ? getFechaLimiteCategoria(registro, categoria) : "";
+  const plazoVencido = Boolean(fechaLimite && limiteVencido(fechaLimite));
   const meta = CATEGORIA_META[categoria];
 
   const enviarArchivo = async (file?: File) => {
@@ -187,97 +174,30 @@ export default function ComprobantePagoCategoria({
     eliminarComprobantePagoCategoria(clienteId, periodo, categoria);
   };
 
+  if (validado && !comprobante && !ocupado) return null;
+
+  const nota = ocultarCategoria ? "" : ` · ${meta.label}`;
+  const enRevision = Boolean(comprobante && !validado && !ocupado && plazoVencido);
+
   return (
     <div>
-      {titulo ? (
-        <div className="mb-3">
-          <div className="flex items-center gap-1.5">
-            <p className="text-[17px] font-semibold text-slate-900 leading-tight">
-              {titulo}
-            </p>
-            <PortalInfoBoton
-              title="Paga en el banco"
-              size={18}
-              variante="alerta"
-            >
-              Esta app no cobra impuestos. El único lugar certificado es tu
-              banco — banca móvil o sucursal — con la línea de captura. Si
-              alguien te pide transferir a una cuenta personal, es un engaño.
-              Copia la línea, paga en tu banca y sube aquí el acuse.
-            </PortalInfoBoton>
-          </div>
-          {detalle ? (
-            <p className="mt-1 text-[13px] text-slate-500 leading-snug">
-              {detalle}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-      {!ocultarCategoria ? (
-        <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">
-          {meta.label}
-        </p>
-      ) : null}
-
+      {ocultarSubida ? null : (
+      <>
+      <p className="flex items-center gap-1.5 text-[14px] font-bold text-[#1a164d]">
+        <FlechaAbajoIcon />
+        {lineaVencida
+          ? "¿Ya pagaste? Sube tu comprobante"
+          : "¿Ya pagaste? Sube tu comprobante aquí"}
+      </p>
       {comprobante && !ocupado ? (
-        <>
-          <button
-            type="button"
-            onClick={() => setVerModal(true)}
-            className={`w-full text-left rounded-xl border ${
-              validado
-                ? "bg-emerald-50 border-emerald-200"
-                : VAR_OK_BG[variante]
-            } px-3 py-3 flex items-center gap-3 hover:shadow-sm transition-all`}
-          >
-            <div
-              className={`p-2 rounded-lg shrink-0 ${
-                validado ? "bg-emerald-100 text-emerald-700" : VAR_ICON[variante]
-              }`}
-            >
-              {validado ? <CheckIcon /> : <FileIcon />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p
-                className={`text-[10px] font-black uppercase tracking-widest ${
-                  validado ? "text-emerald-700" : VAR_OK_LABEL[variante]
-                }`}
-              >
-                {validado ? "Pago confirmado" : "Pago enviado"}
-              </p>
-              <p className="text-[10px] font-bold text-slate-600 truncate mt-0.5">
-                {comprobante.nombreArchivo}
-              </p>
-              <p className="text-[9px] text-slate-400 mt-0.5">
-                {esArchivoXml(comprobante) ? "XML" : "PDF / Imagen"} ·{" "}
-                {formatFechaCumplimiento(comprobante.subidoEn)}
-              </p>
-              {validado && fechaValidacion && (
-                <p className="text-[9px] font-bold text-emerald-700 mt-0.5">
-                  Validado por tu contador · {formatFechaCumplimiento(fechaValidacion)}
-                </p>
-              )}
-            </div>
-          </button>
-          {!validado && (
-            <div className="flex gap-2 mt-2">
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                className={`flex-1 py-2 rounded-lg bg-white border text-[8px] font-black uppercase tracking-widest ${VAR_BTN[variante]}`}
-              >
-                Reemplazar
-              </button>
-              <button
-                type="button"
-                onClick={() => void onEliminar()}
-                className="flex-1 py-2 rounded-lg bg-white border border-red-200 text-[8px] font-black uppercase tracking-widest text-red-600 hover:bg-red-50"
-              >
-                Eliminar
-              </button>
-            </div>
-          )}
-        </>
+        <button
+          type="button"
+          onClick={() => setVerModal(true)}
+          className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#2f9e6b] text-[15px] font-bold text-white"
+        >
+          <CheckIcon />
+          Comprobante enviado
+        </button>
       ) : (
         <button
           type="button"
@@ -287,41 +207,77 @@ export default function ComprobantePagoCategoria({
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}
-          className={`w-full py-3 rounded-xl border-2 border-dashed bg-white text-[10px] font-black uppercase tracking-widest transition-all disabled:opacity-100 ${
-            ocupado
-              ? fase === "listo"
-                ? "border-emerald-200 bg-emerald-50/70"
-                : "border-indigo-200 bg-indigo-50/50"
-              : arrastrando
-                ? "border-[var(--portal-navy)] bg-[var(--portal-navy-soft)]"
-                : VAR_BTN[variante]
+          className={`${CLASE_PULSO} mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#1a164d] text-[15px] font-bold text-white disabled:opacity-60 ${
+            arrastrando ? "ring-2 ring-[#7c3aed]" : ""
           }`}
         >
-          {ocupado ? (
-            <span className="flex flex-col items-center gap-1.5 py-1">
-              <AnimacionCargaArchivo
-                progreso={progreso}
-                listo={fase === "listo"}
-                size={48}
-              />
-              {fase === "listo" ? "Listo" : "Cargando…"}
-            </span>
-          ) : arrastrando ? (
-            "Suelta para subir"
-          ) : (
-            "Foto o PDF"
-          )}
+          <SubirIcon />
+          {ocupado ? (fase === "listo" ? "Listo" : "Cargando…") : "Subir comprobante"}
         </button>
       )}
+      <p className="mt-2 text-center text-[11px] text-[#8a8aa0]">
+        {comprobante && !ocupado
+          ? validado
+            ? `Pago confirmado${nota}`
+            : enRevision
+              ? "En revisión"
+              : `Tu contador lo está revisando${nota}`
+          : "Foto o PDF del pago del banco"}
+      </p>
+      {comprobante && !validado && !ocupado ? (
+        <div className="mt-1.5 flex justify-end gap-3 px-1">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="text-[12px] font-semibold text-[#1a164d]"
+          >
+            Reemplazar
+          </button>
+          <button
+            type="button"
+            onClick={() => void onEliminar()}
+            className="text-[12px] font-semibold text-[#c0392b]"
+          >
+            Eliminar
+          </button>
+        </div>
+      ) : null}
+      </>
+      )}
+
+      {lineaVencida ? (
+        <div className="mt-3">
+          <p className="text-[14px] font-bold text-[#1a164d]">¿Aún no pagas?</p>
+          <button
+            type="button"
+            disabled={solicitudEnviada}
+            onClick={onSolicitarLinea}
+            className={`${CLASE_PULSO} mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] px-3 font-bold disabled:cursor-default ${
+              solicitudEnviada
+                ? "bg-[#eef0f4] text-[13px] text-[#8a8aa0]"
+                : "bg-[#e8e8f0] text-[15px] text-[#1a164d]"
+            }`}
+          >
+            {solicitudEnviada ? (
+              "Solicitud enviada · tu contador te avisará"
+            ) : (
+              <>
+                <IconoEnviar />
+                Solicitar línea extemporánea
+              </>
+            )}
+          </button>
+        </div>
+      ) : null}
 
       <input
+        id="rdc-subir-impuesto"
         ref={inputRef}
         type="file"
         accept={ACCEPT_COMPROBANTE}
         className="hidden"
         onChange={onFile}
       />
-
       {error && (
         <p className="text-[10px] font-bold text-red-600 text-center mt-2">{error}</p>
       )}

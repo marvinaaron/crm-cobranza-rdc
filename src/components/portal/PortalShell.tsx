@@ -18,7 +18,7 @@ import PortalPerfilMenu from "@/components/portal/PortalPerfilMenu";
 import PortalCompletaEstado, {
   limpiarAvisoEstadoSesion,
 } from "@/components/portal/PortalCompletaEstado";
-import { compartirSitioRdc } from "@/components/portal/PortalEnlacesUtilidad";
+import PortalInvitarAmigos from "@/components/portal/PortalInvitarAmigos";
 import SessionTimeoutGuard from "@/components/SessionTimeoutGuard";
 import NotificacionesBell from "@/components/NotificacionesBell";
 import NotificacionDetalleHost from "@/components/NotificacionDetalleSheet";
@@ -70,18 +70,32 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const esHacienda = pathname.startsWith("/portal/hacienda");
   const esHonorarios = pathname === "/portal/honorarios";
   const esPerfil = pathname === "/portal/perfil";
-  const esMiCuenta =
-    pathname === "/portal/cumplimiento" ||
-    pathname === "/portal/sat";
   const [perfilAbierto, setPerfilAbierto] = useState(false);
   const [perfilDestino, setPerfilDestino] = useState<"archivos" | "datos" | null>(null);
   const [enfocarEstado, setEnfocarEstado] = useState(false);
-  const [invitacionCopiada, setInvitacionCopiada] = useState(false);
+
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtml = html.style.backgroundColor;
+    const prevBody = body.style.backgroundColor;
+    html.style.backgroundColor = "#f5f5f9";
+    body.style.backgroundColor = "#f5f5f9";
+    return () => {
+      html.style.backgroundColor = prevHtml;
+      body.style.backgroundColor = prevBody;
+    };
+  }, []);
   const [perfilCarpeta, setPerfilCarpeta] = useState<string | null>(null);
   const [scrollHeaderSolido, setScrollHeaderSolido] = useState(false);
+  const [headerOculto, setHeaderOculto] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const esInicio = pathname === "/portal/inicio";
-  /** En Inicio solo opaco con scrollY ≥ 10; en el resto siempre sólido. */
-  const headerSolido = !esInicio || scrollHeaderSolido;
+  /** Inicio, Honorarios y Declaraciones: el hero empieza en el borde superior. */
+  const heroAlTope = esInicio || esHonorarios || esCumplimiento;
+  const [colorHero, setColorHero] = useState("#3a3f4b");
+  /** Transparente solo en scroll 0; al bajar, blanco. */
+  const headerSolido = !heroAlTope || scrollHeaderSolido;
 
   useEffect(() => {
     setPerfilAbierto(false);
@@ -103,19 +117,81 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   }, []);
 
   useEffect(() => {
-    if (!esInicio) {
-      setScrollHeaderSolido(false);
-      return;
-    }
-    const onScroll = () => {
-      setScrollHeaderSolido(window.scrollY >= 10);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [esInicio]);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const aplicar = () => setReduceMotion(mq.matches);
+    aplicar();
+    mq.addEventListener("change", aplicar);
+    return () => mq.removeEventListener("change", aplicar);
+  }, []);
 
-  /** theme-color: navy en Inicio (hero edge-to-edge); claro en el resto. */
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let acumBajada = 0;
+    let oculto = false;
+    let solido = heroAlTope ? window.scrollY > 8 : true;
+    let frame = 0;
+
+    const publicar = (nextOculto: boolean, nextSolido: boolean) => {
+      if (nextOculto !== oculto) {
+        oculto = nextOculto;
+        setHeaderOculto(nextOculto);
+      }
+      if (nextSolido !== solido) {
+        solido = nextSolido;
+        setScrollHeaderSolido(nextSolido);
+      }
+    };
+
+    const medir = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const delta = y - lastY;
+      lastY = y;
+      const enTope = y <= 8;
+      const nextSolido = y > 8;
+      let nextOculto = oculto;
+      if (enTope) {
+        nextOculto = false;
+        acumBajada = 0;
+      } else if (delta < 0) {
+        nextOculto = false;
+        acumBajada = 0;
+      } else if (delta > 0) {
+        acumBajada += delta;
+        if (y > 60 && acumBajada > 8) {
+          nextOculto = true;
+          acumBajada = 0;
+        }
+      }
+      publicar(nextOculto, nextSolido);
+    };
+
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(medir);
+    };
+
+    medir();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [heroAlTope]);
+
+  useEffect(() => {
+    const leer = () => {
+      const c = getComputedStyle(document.documentElement)
+        .getPropertyValue("--rdc-hero")
+        .trim();
+      if (c) setColorHero(c);
+    };
+    leer();
+    window.addEventListener("rdc-hero", leer);
+    return () => window.removeEventListener("rdc-hero", leer);
+  }, [pathname]);
+
+  /** theme-color: el del hero activo en el borde; blanco al hacer scroll. */
   useEffect(() => {
     const meta =
       document.querySelector('meta[name="theme-color"]') ??
@@ -125,11 +201,12 @@ export default function PortalShell({ children }: { children: React.ReactNode })
         document.head.appendChild(m);
         return m;
       })();
+    const sobre = heroAlTope && !headerSolido;
     meta.setAttribute(
       "content",
-      esInicio && !headerSolido ? "#1a164d" : "#ffffff"
+      sobre ? (esCumplimiento ? colorHero : "#1a164d") : "#ffffff"
     );
-  }, [esInicio, headerSolido]);
+  }, [heroAlTope, headerSolido, esCumplimiento, colorHero]);
 
   useEffect(() => {
     if (!cliente) return;
@@ -175,30 +252,16 @@ export default function PortalShell({ children }: { children: React.ReactNode })
     setPerfilAbierto(true);
   };
 
-  async function invitarAmigos() {
-    const resultado = await compartirSitioRdc();
-    if (resultado !== "copied") return;
-    setInvitacionCopiada(true);
-    window.setTimeout(() => setInvitacionCopiada(false), 2000);
-  }
-
   const tituloPagina =
     TITULOS_PAGINA[pathname] ??
     (pathname.startsWith("/portal/hacienda") ? "Visor fiscal" : "Portal");
 
   const inicioHref = cliente ? destinoPortalPrincipal(cliente) : "/portal/inicio";
 
-  const overHero = esInicio && !headerSolido;
+  const overHero = heroAlTope && !headerSolido;
 
   return (
     <div className="rdc-portal flex min-h-dvh bg-[#f5f5f9]">
-      {/* Overscroll iOS: franja navy solo arriba del hero, no en el body. */}
-      {esInicio ? (
-        <div
-          className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-[calc(env(safe-area-inset-top)+3.5rem)] bg-[#1a164d]"
-          aria-hidden
-        />
-      ) : null}
       <RegistrarServiceWorker />
       <AppBadgeSync count={noLeidas} />
       <NotificacionDetalleHost />
@@ -210,18 +273,25 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       <PortalCumpleanosCelebracion />
       <SessionTimeoutGuard rutaLogin="/portal/login" onCerrarSesion={() => void logout()} />
 
-      {/* Topbar: en Inicio transparente sobre navy del hero; al scrollY ≥ 10 blanco/90 */}
+      {/* Topbar: transparente sobre el hero; al scroll, blanco con esquinas redondeadas. */}
       <header
-        className={`rdc-app-chrome fixed top-0 left-0 right-0 z-30 pt-[env(safe-area-inset-top)] transition-[background-color,backdrop-filter,box-shadow,color] duration-200 ${
+        className={`rdc-app-chrome fixed top-0 left-0 right-0 z-30 pt-[env(safe-area-inset-top)] ${
+          headerOculto
+            ? "-translate-y-full opacity-0 pointer-events-none"
+            : "translate-y-0 opacity-100"
+        } ${
           overHero
-            ? "bg-transparent !bg-transparent shadow-none border-0 rounded-none backdrop-blur-none"
-            : esInicio
-              ? "bg-white/90 dark:bg-[#242426]/90 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:rounded-none"
-              : "bg-white dark:bg-[#242426] rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:bg-[var(--portal-surface)] lg:rounded-none lg:shadow-none lg:border-b lg:border-slate-200/70"
+            ? "bg-transparent !bg-transparent shadow-none border-0 rounded-b-[1.75rem] backdrop-blur-none"
+            : heroAlTope
+              ? "bg-white/90 dark:bg-[#242426]/90 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)]"
+              : "bg-white/90 dark:bg-[#242426]/90 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:bg-[var(--portal-surface)] lg:rounded-none lg:shadow-none lg:border-b lg:border-slate-200/70"
         }`}
         data-inicio-over-hero={overHero ? "1" : undefined}
-        style={
-          overHero
+        style={{
+          transition: reduceMotion
+            ? "none"
+            : `transform ${headerOculto ? "200ms" : "220ms"} ease-out, opacity ${headerOculto ? "200ms" : "220ms"} ease-out, background-color 200ms ease-out, backdrop-filter 200ms ease-out, color 200ms ease-out`,
+          ...(overHero
             ? {
                 backgroundColor: "transparent",
                 backgroundImage: "none",
@@ -229,8 +299,8 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 WebkitBackdropFilter: "none",
                 boxShadow: "none",
               }
-            : undefined
-        }
+            : {}),
+        }}
       >
         <div className="relative h-14 flex items-center justify-between gap-2 px-3 lg:px-6">
           <div className="flex items-center gap-1 shrink-0 min-w-0">
@@ -245,9 +315,9 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 alto={22}
               />
             </Link>
-            {(esCumplimiento || esHacienda || esHonorarios) && (
-              <div className="lg:hidden">
-                <PeriodoSelectorMovil modoFiscal={esCumplimiento || esHacienda} acento="navy" />
+            {(esHacienda || esHonorarios) && (
+              <div className={`lg:hidden ${overHero ? "text-white [&_button]:text-white [&_svg]:text-white" : ""}`}>
+                <PeriodoSelectorMovil modoFiscal={esHacienda} acento="navy" />
               </div>
             )}
           </div>
@@ -288,10 +358,10 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             ) : (
               <div className="w-9 lg:hidden" aria-hidden />
             )}
-            {(esCumplimiento || esHacienda || esHonorarios) && (
+            {(esHacienda || esHonorarios) && (
               <div className="hidden lg:block">
                 <PeriodoSelectorTopBar
-                  modoFiscal={esCumplimiento || esHacienda}
+                  modoFiscal={esHacienda}
                   acento="navy"
                 />
               </div>
@@ -371,11 +441,12 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       />
 
       <main
-        className={`rdc-ptr-shift flex-1 w-full min-w-0 max-w-full overflow-x-hidden bg-[#f5f5f9] px-4 sm:px-6 lg:px-8 pb-[calc(105px+env(safe-area-inset-bottom))] lg:pb-8 min-h-dvh ${
-          esInicio ? "pt-0" : "pt-14"
+        data-portal-inicio={heroAlTope ? "1" : undefined}
+        className={`rdc-ptr-shift flex-1 w-full min-w-0 max-w-full overflow-x-hidden bg-[#f5f5f9] px-3 min-[431px]:px-4 sm:px-6 lg:px-8 pb-[calc(105px+env(safe-area-inset-bottom))] lg:pb-8 min-h-dvh ${
+          heroAlTope ? "pt-0" : "pt-14"
         }`}
       >
-        {esMiCuenta && cliente && portalMuestraSituacionFiscal(cliente) && (
+        {pathname === "/portal/sat" && cliente && portalMuestraSituacionFiscal(cliente) && (
           <div className="max-w-2xl mx-auto pt-2 lg:pt-3">
             <MiCuentaTabs />
           </div>
@@ -387,6 +458,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
         )}
 
         {children}
+        {esCumplimiento || esHonorarios ? null : (
         <footer
           className={
             esInicio
@@ -395,18 +467,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           }
         >
           {esInicio ? (
-            <button
-              type="button"
-              onClick={() => void invitarAmigos()}
-              className="text-[13px] font-semibold text-slate-400 hover:text-[var(--portal-navy)]"
-            >
-              <span className="block">
-                {invitacionCopiada ? "Liga copiada" : "Invitar amigos"}
-              </span>
-              <span className="mt-0.5 block text-[11px] font-medium">
-                Comparte rdcontadores.com
-              </span>
-            </button>
+            <PortalInvitarAmigos />
           ) : (
             <Link
               href="/aviso-de-privacidad"
@@ -416,6 +477,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             </Link>
           )}
         </footer>
+        )}
       </main>
 
       {cliente ? (

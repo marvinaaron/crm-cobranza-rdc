@@ -15,6 +15,10 @@ type Props = {
   delayMs?: number;
   children?: ReactNode;
   className?: string;
+  /** Tamaño en pantalla. La geometría sigue usando `size` como viewBox. */
+  box?: string;
+  /** Duración del llenado. 700 en el resto del portal. */
+  durationMs?: number;
   "aria-label"?: string;
 };
 
@@ -32,6 +36,8 @@ export default function PortalRingProgress({
   delayMs = 0,
   children,
   className = "",
+  box,
+  durationMs = 700,
   "aria-label": ariaLabel,
 }: Props) {
   const r = (size - stroke) / 2;
@@ -43,13 +49,14 @@ export default function PortalRingProgress({
   return (
     <span
       className={`relative inline-flex shrink-0 ${className}`}
-      style={{ width: size, height: size }}
+      style={{ width: box ?? size, height: box ?? size }}
       role="img"
       aria-label={ariaLabel}
     >
       <svg
-        width={size}
-        height={size}
+        width={box ? "100%" : size}
+        height={box ? "100%" : size}
+        viewBox={box ? `0 0 ${size} ${size}` : undefined}
         className={arc === "gauge" ? "rotate-[135deg]" : "-rotate-90"}
         aria-hidden
       >
@@ -75,7 +82,8 @@ export default function PortalRingProgress({
             arc === "gauge" ? `${arcLen} ${circ}` : circ
           }
           strokeDashoffset={offset}
-          className="transition-[stroke-dashoffset] duration-700 ease-out"
+          className="transition-[stroke-dashoffset] ease-out"
+          style={{ transitionDuration: `${durationMs}ms` }}
         />
       </svg>
       {children ? (

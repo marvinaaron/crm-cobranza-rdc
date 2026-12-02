@@ -155,7 +155,7 @@ import {
   categoriaTieneAlgunDocumento,
   documentosCategoriaCompletos,
 } from "@/lib/cumplimiento-categorias";
-import { normalizarLineaCapturaSat } from "@/lib/sat-linea-captura";
+import { cuerpoLineaCapturaSat } from "@/lib/sat-linea-captura";
 import { getWorkflowMesCliente } from "@/lib/cobranza-workflow";
 import {
   type RegistroRepse,
@@ -547,7 +547,8 @@ type ClientesContextValue = {
   validarPagoCategoria: (
     clienteId: number,
     periodo: Periodo,
-    categoria: CategoriaId
+    categoria: CategoriaId,
+    opciones?: { fechaPago?: string }
   ) => Promise<RegistroCumplimiento | null>;
   /** Marca pagado sin comprobante del cliente (cualquier mes). */
   marcarPagoManualCategoria: (
@@ -3044,7 +3045,8 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
         monto: 0,
         fechaLimite: r.fechaLimite,
       };
-      const referencia = normalizarLineaCapturaSat(referenciaSat ?? baseLinea.referencia ?? "") || undefined;
+      const referencia =
+        cuerpoLineaCapturaSat(referenciaSat ?? baseLinea.referencia ?? "") || undefined;
       r.federales = {
         ...r.federales,
         lineasCaptura: [{ ...baseLinea, documento: doc, referencia }],
@@ -4278,14 +4280,16 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
 
         const montoExt = resultado?.extemporaneo?.[categoria]?.lineas[0]?.monto;
         const monto = montoExt ?? getSubtotalCategoria(reg, categoria);
-        if (resultado && monto > 0) {
-          const fecha =
-            resultado.extemporaneo?.[categoria]?.lineas[0]?.fechaLimite ??
-            reg.fechaLimite;
+        const fechaLim =
+          resultado?.extemporaneo?.[categoria]?.lineas[0]?.fechaLimite ||
+          getFechaLimiteCategoria(reg, categoria) ||
+          reg.fechaLimite;
+        const mesVencido = Boolean(fechaLim && limiteVencido(fechaLim));
+        if (resultado && monto > 0 && !mesVencido) {
           setHistorialImpuestos((h) =>
             upsertHistorialEntry(
               h,
-              crearEntradaHistorial(clienteId, categoria, p, monto, fecha, ahora)
+              crearEntradaHistorial(clienteId, categoria, p, monto, fechaLim, ahora)
             )
           );
         }
@@ -4339,10 +4343,12 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
     async (
       clienteId: number,
       p: Periodo,
-      categoria: CategoriaId
+      categoria: CategoriaId,
+      opciones?: { fechaPago?: string }
     ): Promise<RegistroCumplimiento | null> => {
       let resultado: RegistroCumplimiento | null = null;
       let yaValidadoAntes = false;
+      const fechaPago = opciones?.fechaPago;
       setCumplimiento((prev) => {
         const existente = findCumplimiento(prev, clienteId, p);
         if (!existente) return prev;
@@ -4356,6 +4362,9 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
               ...(r.pagoValidadoCategorias ?? {}),
               [categoria]: ahora,
             },
+            pagoFechaCategorias: fechaPago
+              ? { ...(r.pagoFechaCategorias ?? {}), [categoria]: fechaPago }
+              : r.pagoFechaCategorias,
             actualizadoEn: ahora,
           };
         });
@@ -4374,6 +4383,31 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
           href: hrefDeclaraciones(p),
         });
         notificarCierreSiCorresponde(clienteId, p);
+        if (fechaPago) {
+          const reg = asegurarBloques(resultado);
+          const monto =
+            reg.extemporaneo?.[categoria]?.lineas[0]?.monto ??
+            getSubtotalCategoria(reg, categoria);
+          const fechaLim =
+            reg.extemporaneo?.[categoria]?.lineas[0]?.fechaLimite ||
+            getFechaLimiteCategoria(reg, categoria) ||
+            reg.fechaLimite;
+          if (monto > 0) {
+            setHistorialImpuestos((h) =>
+              upsertHistorialEntry(
+                h,
+                crearEntradaHistorial(
+                  clienteId,
+                  categoria,
+                  p,
+                  monto,
+                  fechaLim,
+                  new Date(`${fechaPago}T12:00:00`).toISOString()
+                )
+              )
+            );
+          }
+        }
       }
       await flushGuardado();
       return resultado;
@@ -4443,10 +4477,13 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
           delete mapa[categoria];
           const mapaManual = { ...(r.pagoMarcadoManualCategorias ?? {}) };
           delete mapaManual[categoria];
+          const mapaFecha = { ...(r.pagoFechaCategorias ?? {}) };
+          delete mapaFecha[categoria];
           return {
             ...r,
             pagoValidadoCategorias: mapa,
             pagoMarcadoManualCategorias: mapaManual,
+            pagoFechaCategorias: mapaFecha,
             actualizadoEn: new Date().toISOString(),
           };
         });

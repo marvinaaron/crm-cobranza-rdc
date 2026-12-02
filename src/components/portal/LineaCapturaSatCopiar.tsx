@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  cuerpoLineaCapturaSat,
   esLineaCapturaSatValida,
   formatearLineaCapturaSat,
   normalizarLineaCapturaSat,
@@ -12,23 +13,28 @@ type Props = {
   montoLabel?: string;
   /** Una sola línea, icono de copiar sin fondo. */
   compacta?: boolean;
+  /** Plazo vencido: número tachado y copiar deshabilitado. */
+  vencida?: boolean;
 };
 
 export default function LineaCapturaSatCopiar({
   referencia,
   montoLabel,
   compacta = false,
+  vencida = false,
 }: Props) {
   const [copiada, setCopiada] = useState(false);
   const compacto = normalizarLineaCapturaSat(referencia);
+  const cuerpo = cuerpoLineaCapturaSat(referencia);
   const valida = esLineaCapturaSatValida(compacto);
-  const paraCopiar = compacto || referencia.replace(/\s+/g, "");
+  const paraCopiar = cuerpo || compacto || referencia.replace(/\s+/g, "");
   if (!paraCopiar) return null;
   const grupos = valida ? formatearLineaCapturaSat(compacto) : referencia.trim();
   if (!compacta && !valida) return null;
   const display = compacta ? grupos.replace(/ /g, "\u202F") : grupos;
 
   const copiar = async () => {
+    if (vencida) return;
     try {
       await navigator.clipboard.writeText(paraCopiar);
       setCopiada(true);
@@ -43,10 +49,12 @@ export default function LineaCapturaSatCopiar({
       <div className="flex items-center gap-1 min-w-0">
         <div className="min-w-0 flex-1 overflow-x-auto [container-type:inline-size] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <p
-            className="font-bold tabular-nums tracking-tighter text-slate-900 whitespace-nowrap leading-none [font-size:min(18px,calc(100cqw/15.6))]"
+            className={`font-bold tabular-nums tracking-tighter whitespace-nowrap leading-none [font-size:min(18px,calc(100cqw/15.6))] ${
+              vencida ? "text-[#a0a3b1] line-through" : "text-slate-900"
+            }`}
             onCopy={(e) => {
               e.preventDefault();
-              e.clipboardData.setData("text/plain", paraCopiar);
+              if (!vencida) e.clipboardData.setData("text/plain", paraCopiar);
             }}
           >
             {display}
@@ -55,9 +63,10 @@ export default function LineaCapturaSatCopiar({
         <button
           type="button"
           onClick={() => void copiar()}
-          title={copiada ? "Copiada" : "Copiar línea de captura"}
-          aria-label={copiada ? "Línea copiada" : "Copiar línea de captura"}
-          className={`shrink-0 p-1 -mr-0.5 ${
+          disabled={vencida}
+          title={vencida ? "Línea vencida" : copiada ? "Copiada" : "Copiar línea de captura"}
+          aria-label={vencida ? "Copiar deshabilitado" : copiada ? "Línea copiada" : "Copiar línea de captura"}
+          className={`shrink-0 p-1 -mr-0.5 disabled:text-[#a0a3b1] ${
             copiada ? "text-emerald-600" : "text-slate-400 hover:text-slate-700"
           }`}
         >

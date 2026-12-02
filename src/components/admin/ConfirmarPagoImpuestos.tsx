@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useClientes } from "@/context/ClientesContext";
 import { useConfirm, useNotify } from "@/components/ConfirmProvider";
 import {
@@ -13,7 +14,10 @@ import {
   asegurarBloques,
   esSinPagoImpuestos,
   getComprobantePagoCategoria,
+  getFechaLimiteCategoria,
+  limiteVencido,
   pagoMarcadoManualCategoria,
+  pagoTardeCategoria,
   pagoValidadoCategoria,
   previewPublicado,
 } from "@/lib/cumplimiento";
@@ -132,6 +136,7 @@ export default function ConfirmarPagoImpuestos({
   } = useClientes();
   const confirm = useConfirm();
   const notify = useNotify();
+  const [fechasPago, setFechasPago] = useState<Partial<Record<CategoriaId, string>>>({});
 
   const reg = getCumplimientoPeriodo(cliente.id, periodo);
   if (!reg) return null;
@@ -158,6 +163,14 @@ export default function ConfirmarPagoImpuestos({
         const doc = getComprobantePagoCategoria(reg, cat);
         const validado = pagoValidadoCategoria(reg, cat);
         const manual = pagoMarcadoManualCategoria(reg, cat);
+        const bloques = asegurarBloques(reg);
+        const fechaLim = getFechaLimiteCategoria(bloques, cat);
+        const mesVencido = Boolean(fechaLim && limiteVencido(fechaLim));
+        const hoy = new Date();
+        const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+        const fechaPago = fechasPago[cat] || hoyIso;
+        const quedaTarde = Boolean(fechaLim && fechaPago > fechaLim.slice(0, 10));
+        const tardeConfirmado = pagoTardeCategoria(bloques, cat);
         const label = CATEGORIA_META[cat].label;
         const oscuro = !validado && !!doc;
 
@@ -259,7 +272,11 @@ export default function ConfirmarPagoImpuestos({
                 </p>
                 {validado ? (
                   <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-violet-700 text-white">
-                    Ok
+                    {bloques.pagoFechaCategorias?.[cat]
+                      ? tardeConfirmado
+                        ? "Tarde"
+                        : "A tiempo"
+                      : "Ok"}
                   </span>
                 ) : null}
               </div>
@@ -317,6 +334,38 @@ export default function ConfirmarPagoImpuestos({
                       >
                         Revertir
                       </button>
+                    ) : mesVencido ? (
+                      <div className="flex basis-full flex-col gap-1.5">
+                        <label className="text-[10px] text-white/70">
+                          Fecha del pago
+                          <input
+                            type="date"
+                            value={fechaPago}
+                            onChange={(e) =>
+                              setFechasPago((prev) => ({
+                                ...prev,
+                                [cat]: e.target.value,
+                              }))
+                            }
+                            className="mt-1 block w-full rounded-lg bg-white px-2 py-1 text-[11px] text-[#1a164d]"
+                          />
+                        </label>
+                        <p className="text-[10px] font-semibold text-white">
+                          {quedaTarde ? "Tarde" : "A tiempo"}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void validarPagoCategoria(cliente.id, periodo, cat, {
+                              fechaPago,
+                            });
+                          }}
+                          className={botonAccion(oscuro, "validar")}
+                        >
+                          <IconoValidar />
+                          Validar
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"

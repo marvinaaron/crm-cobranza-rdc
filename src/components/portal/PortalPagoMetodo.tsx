@@ -13,20 +13,28 @@ type Props = {
   transferencia: ReactNode;
   tarjeta: ReactNode;
   inicial?: MetodoPago;
+  onMetodo?: (metodo: MetodoPago) => void;
 };
 
 export default function PortalPagoMetodo({
   transferencia,
   tarjeta,
   inicial = "transferencia",
+  onMetodo,
 }: Props) {
   const [metodo, setMetodo] = useState<MetodoPago>(inicial);
+
+  const elegir = (siguiente: MetodoPago) => {
+    setMetodo(siguiente);
+    onMetodo?.(siguiente);
+  };
 
   return (
     <PillPaginas
       acento="portal"
+      segmento
       value={metodo}
-      onChange={setMetodo}
+      onChange={elegir}
       opciones={METODOS}
       paneles={{
         transferencia,

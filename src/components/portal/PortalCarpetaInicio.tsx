@@ -153,7 +153,7 @@ export default function PortalCarpetaInicio({ cliente }: Props) {
   );
 
   return (
-    <section className="px-1">
+    <section>
       <PortalSectionTitle
         icon={
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -190,7 +190,7 @@ export default function PortalCarpetaInicio({ cliente }: Props) {
                 key={c.id}
                 type="button"
                 onClick={() => abrirPerfilArchivos(c.id)}
-                className="flex flex-col items-center gap-1.5 px-1 py-1 active:scale-[0.98] transition-transform"
+                className="flex w-full min-w-0 flex-col items-center gap-1.5 px-0 py-1 active:scale-[0.98] transition-transform"
               >
                 <span className="relative">
                   <span
@@ -210,7 +210,7 @@ export default function PortalCarpetaInicio({ cliente }: Props) {
                   ) : null}
                 </span>
                 <span
-                  className={`text-[var(--portal-fs-xs)] font-medium leading-tight text-center ${
+                  className={`max-w-full text-center text-[12px] font-medium leading-tight ${
                     vacia
                       ? "text-slate-300"
                       : "text-[var(--portal-ink)] dark:text-slate-200"

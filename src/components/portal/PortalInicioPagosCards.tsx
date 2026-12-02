@@ -53,10 +53,11 @@ export default function PortalInicioPagosCards({
     pagadoMes && rdc <= 0 ? ("al_dia" as const) : estadoDe(rdc, fechaHonorarios, ahora);
 
   return (
-    <section className="px-1">
-      <div className={`grid gap-3 ${mostrarHonorarios ? "grid-cols-2" : "grid-cols-1"}`}>
+    <section>
+      <div className={`grid gap-2 min-[431px]:gap-3 ${mostrarHonorarios ? "grid-cols-2" : "grid-cols-1"}`}>
         <AdeudoCard
           etiqueta="Impuestos SAT"
+          etiquetaCorta="Impuestos"
           icono="doc"
           estado={estSat}
           monto={sat}
@@ -67,6 +68,7 @@ export default function PortalInicioPagosCards({
         {mostrarHonorarios ? (
           <AdeudoCard
             etiqueta="Honorarios RDC"
+            etiquetaCorta="Honorarios"
             icono="maletin"
             estado={estRdc}
             monto={rdc}
@@ -82,6 +84,7 @@ export default function PortalInicioPagosCards({
 
 function AdeudoCard({
   etiqueta,
+  etiquetaCorta,
   icono,
   estado,
   monto,
@@ -90,6 +93,7 @@ function AdeudoCard({
   onAbrir,
 }: {
   etiqueta: string;
+  etiquetaCorta: string;
   icono: "doc" | "maletin";
   estado: Estado;
   monto: number;
@@ -124,11 +128,14 @@ function AdeudoCard({
         >
           {icono === "doc" ? <IconDoc /> : <IconMaletin />}
         </span>
-        <p className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-none text-[#1a164d] dark:text-white">
+        <p className="min-w-0 flex-1 whitespace-nowrap text-[15px] font-semibold leading-none text-[#1a164d]">
           {etiqueta}
         </p>
         {monto > 0 ? (
-          <p className="shrink-0 text-[18px] font-bold tabular-nums leading-none tracking-tight text-[#1a164d] dark:text-white">
+          <p
+            className="shrink-0 font-bold tabular-nums leading-none tracking-tight text-[#1a164d] dark:text-white"
+            style={{ fontSize: "clamp(18px, 5.5vw, 26px)" }}
+          >
             {fmtMxn(monto)}
           </p>
         ) : null}
@@ -143,20 +150,20 @@ function AdeudoCard({
                 aria-hidden
               />
               <p
-                className="truncate text-[12px] font-semibold leading-none"
+                className="whitespace-nowrap text-[clamp(11px,3.2vw,13px)] font-semibold leading-none"
                 style={{ color: colorLinea }}
               >
                 {linea}
               </p>
             </>
           ) : (
-            <p className="truncate text-[12px] font-semibold leading-none text-[#2f9e6b]">
+            <p className="whitespace-nowrap text-[clamp(11px,3.2vw,13px)] font-semibold leading-none text-[#2f9e6b]">
               Al día
             </p>
           )}
         </div>
         {monto > 0 ? (
-          <span className="inline-flex h-[30px] shrink-0 items-center rounded-full bg-[#1a164d] px-3 text-[13px] font-semibold text-white">
+          <span className="inline-flex shrink-0 items-center rounded-full bg-[#1a164d] px-3 py-1.5 text-[13px] font-semibold text-white">
             Pagar
           </span>
         ) : null}
@@ -194,7 +201,7 @@ function AdeudoCard({
 
 function IconDoc() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
       <polyline points="14 2 14 8 20 8" />
     </svg>
@@ -203,7 +210,7 @@ function IconDoc() {
 
 function IconMaletin() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="2" y="7" width="20" height="14" rx="2" />
       <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
       <path d="M2 12h20" />

@@ -76,6 +76,7 @@ export {
   todosComprobantesPagoCargados,
   pagoValidadoCategoria,
   pagoMarcadoManualCategoria,
+  pagoTardeCategoria,
   todosPagosValidados,
   categoriaTieneAlgunDocumento,
   algunDocumentoFiscalSubido,
@@ -246,6 +247,13 @@ export type RegistroCumplimiento = {
   pagoMarcadoManualCategorias?: Partial<
     Record<import("@/lib/cumplimiento-categorias").CategoriaId, string>
   >;
+  /**
+   * Fecha del pago (YYYY-MM-DD) con la que se confirmó un mes vencido.
+   * Si es posterior a la fecha límite, el mes queda como pagado tarde.
+   */
+  pagoFechaCategorias?: Partial<
+    Record<import("@/lib/cumplimiento-categorias").CategoriaId, string>
+  >;
   recordatorioLimiteEnviadoEn?: string;
   /** Pre-aviso de fecha límite (faltan pocos días). */
   preLimiteEnviadoEn?: string;
@@ -353,6 +361,14 @@ function normalizarRegistro(raw: RegistroCumplimiento): RegistroCumplimiento {
       if (typeof v === "string" && v.trim()) mapa[cat] = v;
     }
     r.pagoMarcadoManualCategorias = mapa;
+  }
+  if (r.pagoFechaCategorias) {
+    const mapa: Partial<Record<import("@/lib/cumplimiento-categorias").CategoriaId, string>> = {};
+    for (const cat of ["federales", "imss", "estatales"] as const) {
+      const v = r.pagoFechaCategorias[cat];
+      if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) mapa[cat] = v;
+    }
+    r.pagoFechaCategorias = mapa;
   }
   if (r.nomina?.length) r.nomina = r.nomina.map((d) => normalizarDocumento(d));
   r = asegurarBloques(r);

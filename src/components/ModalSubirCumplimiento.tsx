@@ -40,10 +40,9 @@ import { abrirPdfEnNuevaPestana, descargarArchivo, esUrlArchivo } from "@/lib/pd
 import ZonaSubirPdf from "@/components/ZonaSubirPdf";
 import VisorPdfInline from "@/components/VisorPdfInline";
 import {
-  esLineaCapturaSatValida,
+  cuerpoLineaCapturaSat,
   extraerLineaCapturaSatDePaginas,
   formatearLineaCapturaSat,
-  normalizarLineaCapturaSat,
 } from "@/lib/sat-linea-captura";
 
 type Props = {
@@ -199,12 +198,7 @@ export default function ModalSubirCumplimiento({
         try {
           const { leerPaginasPdf } = await import("@/lib/leer-texto-pdf");
           const paginas = await leerPaginasPdf(file);
-          const montoFed = registro
-            ? Math.round(getSubtotalCategoria(registro, "federales"))
-            : 0;
-          const extraida = extraerLineaCapturaSatDePaginas(paginas, {
-            importeSugerido: montoFed > 0 ? montoFed : undefined,
-          });
+          const extraida = extraerLineaCapturaSatDePaginas(paginas);
           setReferenciaSat(extraida ? formatearLineaCapturaSat(extraida) : "");
           setReferenciaLeida(!!extraida);
         } catch {
@@ -215,7 +209,7 @@ export default function ModalSubirCumplimiento({
         }
       })();
     },
-    [tipo, subirArchivo, registro]
+    [tipo, subirArchivo]
   );
 
   useEffect(() => {
@@ -230,9 +224,9 @@ export default function ModalSubirCumplimiento({
       setError("Seleccione un PDF para subir.");
       return;
     }
-    const ref = tipo === "impuestos" ? normalizarLineaCapturaSat(referenciaSat) : undefined;
-    if (tipo === "impuestos" && ref && !esLineaCapturaSatValida(ref)) {
-      setError("La línea de captura SAT debe tener 20 caracteres (números y letras) más el importe.");
+    const ref = tipo === "impuestos" ? cuerpoLineaCapturaSat(referenciaSat) : undefined;
+    if (tipo === "impuestos" && referenciaSat.trim() && !ref) {
+      setError("La línea de captura SAT debe tener 20 caracteres (números y letras).");
       return;
     }
     void subirArchivo(archivoPendiente, ref);
@@ -391,7 +385,7 @@ export default function ModalSubirCumplimiento({
                 onChange={(e) => setReferenciaSat(formatearLineaCapturaSat(e.target.value))}
                 autoCapitalize="characters"
                 spellCheck={false}
-                placeholder="0426 10TC 8900 4889 1299 272"
+                placeholder="0426 10TC 8900 4889 1299"
                 className="w-full min-h-11 px-3 py-2 rounded-xl bg-white border border-indigo-200 text-[15px] font-bold tabular-nums text-slate-900"
               />
               <p className="text-[11px] font-medium text-slate-500 leading-snug">
@@ -400,7 +394,7 @@ export default function ModalSubirCumplimiento({
                   : referenciaLeida
                     ? "La leímos del PDF. Revísala y guarda."
                     : archivoPendiente
-                      ? "No la pude leer. Pégala como en Hacienda: 20 caracteres en grupos de 4 y el importe al final (aunque sean 3 cifras)."
+                      ? "No la pude leer. Pégala como en Hacienda: 20 caracteres en grupos de 4, sin el importe."
                       : lineaFed?.referencia
                         ? "Guardada para que el cliente la copie en su banca móvil."
                         : "Al subir el PDF intentamos leerla."}

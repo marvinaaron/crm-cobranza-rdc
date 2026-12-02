@@ -2,14 +2,13 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { MESES_NOM, type Cliente, type Periodo } from "@/lib/clientes";
+import { type Cliente, type Periodo } from "@/lib/clientes";
 import { hrefDeclaraciones } from "@/lib/portal/href-declaraciones";
 import { useClientes } from "@/context/ClientesContext";
+import PortalSectionTitle from "@/components/portal/ui/PortalSectionTitle";
 import {
   type CategoriaId,
-  CATEGORIA_META,
   asegurarBloques,
-  formatMontoImpuesto,
   esSinPagoImpuestos,
   previewPublicado,
   categoriaConPagoEnRegistro,
@@ -17,21 +16,27 @@ import {
   getFechaLimiteCategoria,
   limiteVencido,
   pagoValidadoCategoria,
+  pagoTardeCategoria,
   tieneComprobantePagoCategoria,
   categoriaTieneExtemporaneo,
 } from "@/lib/cumplimiento";
 import { categoriasHabilitadasCliente } from "@/lib/config-cumplimiento-cliente";
-import PortalSection from "@/components/portal/PortalSection";
 import BotonExportarCumplimientoAnual from "@/components/portal/BotonExportarCumplimientoAnual";
+import PortalResumenAnioBarras, {
+  type EstadoMesBarra,
+} from "@/components/portal/PortalResumenAnioBarras";
+import PortalInvitarAmigos from "@/components/portal/PortalInvitarAmigos";
 
 const CALENDLY_ASESORIA = "https://calendly.com/rdcontadores/asesoria";
 
-const MESES_CORTOS = [
-  "ENE", "FEB", "MAR", "ABR", "MAY", "JUN",
-  "JUL", "AGO", "SEP", "OCT", "NOV", "DIC",
-];
-
-type Estado = "pagado" | "extemporaneo" | "cero" | "pendiente" | "vencido" | "sin_dato";
+type Estado =
+  | "pagado"
+  | "extemporaneo"
+  | "en_revision"
+  | "cero"
+  | "pendiente"
+  | "vencido"
+  | "sin_dato";
 
 type CeldaMes = {
   mes: number; // 1..12
@@ -74,13 +79,30 @@ export default function HistorialImpuestosPanel({ cliente }: Props) {
         const reg = regRaw ? asegurarBloques(regRaw) : undefined;
         const hist = porMes.get(i);
 
+        const fl = reg ? getFechaLimiteCategoria(reg, cat) : "";
+        const yaVencio = !!fl && limiteVencido(fl);
+        const conComprobante = reg ? tieneComprobantePagoCategoria(reg, cat) : false;
+        const validado = reg ? pagoValidadoCategoria(reg, cat) : false;
+        const tarde = reg
+          ? reg.pagoFechaCategorias?.[cat]
+            ? pagoTardeCategoria(reg, cat)
+            : categoriaTieneExtemporaneo(reg, cat)
+          : false;
+
+        // Comprobante de un mes vencido, todavía sin confirmar.
+        if (conComprobante && yaVencio && !validado) {
+          return {
+            mes,
+            estado: "en_revision",
+            monto: hist?.monto || (reg ? getSubtotalCategoria(reg, cat) : 0),
+          };
+        }
+
         // 1) Pagado/validado/extemporáneo: hay entrada en historial
         if (hist && hist.monto > 0) {
           return {
             mes,
-            estado: categoriaTieneExtemporaneo(reg, cat)
-              ? "extemporaneo"
-              : "pagado",
+            estado: tarde ? "extemporaneo" : "pagado",
             monto: hist.monto,
             pagadoEn: hist.pagadoEn,
           };
@@ -97,18 +119,12 @@ export default function HistorialImpuestosPanel({ cliente }: Props) {
         const subtotal = reg ? getSubtotalCategoria(reg, cat) : 0;
 
         if (reg && hayPrevio && aplicaCat && subtotal > 0) {
-          // Hay obligación detectada en el preview
-          const fl = getFechaLimiteCategoria(reg, cat);
-          const yaVencio = !!fl && limiteVencido(fl);
-          const conComprobante = tieneComprobantePagoCategoria(reg, cat);
-          const validado = pagoValidadoCategoria(reg, cat);
-
           if (validado && conComprobante) {
             // Edge case: validado pero la entrada de historial no llegó (no
             // debería pasar). Lo tratamos como pagado.
             return {
               mes,
-              estado: "pagado",
+              estado: tarde ? "extemporaneo" : "pagado",
               monto: subtotal,
             };
           }
@@ -140,212 +156,156 @@ export default function HistorialImpuestosPanel({ cliente }: Props) {
   ]);
 
   const algunaActiva = filas.length > 0;
+  const mesesVista = useMemo(
+    () => mesesSat(filas),
+    [filas]
+  );
+  const barras = useMemo(
+    () =>
+      mesesVista.map((m) => ({
+        mes: m.mes,
+        label: INICIALES[m.mes - 1] ?? "",
+        estado: estadoBarra(m.estado, m.mes, mesFiscal),
+      })),
+    [mesesVista, mesFiscal]
+  );
+  const pendientesBarras = mesesVista.filter(
+    (m) => m.estado === "vencido" || m.estado === "pendiente"
+  ).length;
+  const primerPendiente = mesesVista.find(
+    (m) => m.estado === "vencido" || m.estado === "pendiente"
+  );
 
   return (
     <>
       {algunaActiva && (
-        <PortalSection
-          title={`Historial ${anioVista}`}
-          collapsible
-          defaultOpen
-        >
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <p className="text-[13px] text-slate-500 leading-relaxed">
-              Toca un mes para ver esa declaración.
-            </p>
-            <BotonExportarCumplimientoAnual cliente={cliente} />
+        <section>
+          <PortalSectionTitle
+            icon={<IconoCalendario />}
+            action={<BotonExportarCumplimientoAnual cliente={cliente} />}
+          >
+            Historial {anioVista}
+          </PortalSectionTitle>
+          <div className="space-y-3 rounded-[20px] bg-white px-3 py-3.5 shadow-[var(--portal-shadow-card)]">
+            <PortalResumenAnioBarras
+              meses={barras}
+              pendientes={pendientesBarras}
+              pagarHref={
+                primerPendiente
+                  ? hrefDeclaraciones(
+                      { mes: primerPendiente.mes - 1, anio: anioVista },
+                      "comprobante"
+                    )
+                  : undefined
+              }
+              pagarLabel="Pagar ahora"
+              alDia="Estás al día"
+              onMes={(mes) => {
+                router.push(hrefDeclaraciones({ mes: mes - 1, anio: anioVista }));
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
           </div>
-          <div className="space-y-5">
-            {filas.map((fila) => {
-              const meta = CATEGORIA_META[fila.categoria];
-              return (
-                <div key={fila.categoria}>
-                  <div className="flex items-baseline justify-between mb-2">
-                    <p
-                      className={`text-[10px] font-black uppercase tracking-widest ${meta.accent}`}
-                    >
-                      {meta.label}
-                    </p>
-                    <p className="text-[10px] font-bold text-slate-500 tabular-nums">
-                      Pagado {anioVista}:{" "}
-                      <span className={`font-black ${meta.accent}`}>
-                        {formatMontoImpuesto(fila.totalPagado)}
-                      </span>
-                    </p>
-                  </div>
-
-                  <ul className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-                    {fila.meses.map((m) => (
-                      <CeldaMesView
-                        key={m.mes}
-                        celda={m}
-                        esActual={m.mes === mesFiscal}
-                        onSelect={() =>
-                          router.push(
-                            hrefDeclaraciones({
-                              mes: m.mes - 1,
-                              anio: anioVista,
-                            })
-                          )
-                        }
-                      />
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-          <Leyenda />
-        </PortalSection>
+        </section>
       )}
 
-      <PortalSection title="¿Dudas con tus impuestos?" collapsible defaultOpen={false}>
-        <p className="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
-          Agenda una asesoría con tu contador en el horario que te convenga.
-        </p>
-        <a
-          href={CALENDLY_ASESORIA}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex w-full justify-center py-3.5 rounded-2xl bg-[var(--portal-navy)] text-white text-[10px] font-black uppercase tracking-widest hover:bg-[var(--portal-navy-hover)]"
-        >
-          Agendar asesoría en Calendly
-        </a>
-      </PortalSection>
+      <section>
+        <PortalSectionTitle icon={<IconoPregunta />}>
+          ¿Dudas con tus impuestos?
+        </PortalSectionTitle>
+        <div className="rounded-[20px] bg-white px-3.5 py-3.5 shadow-[var(--portal-shadow-card)]">
+          <p className="mb-3 text-[13px] leading-relaxed text-[#8a8aa0]">
+            Agenda una asesoría o escríbele a tu contador.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={CALENDLY_ASESORIA}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[12px] bg-[#1a164d] text-[14px] font-semibold text-white"
+            >
+              <IconoCalendario />
+              Agendar
+            </a>
+            <a
+              href="mailto:cp.aaronr@rdcontadores.com?subject=Duda%20sobre%20mis%20impuestos"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[12px] bg-[#e8e8f0] text-[14px] font-semibold text-[#1a164d]"
+            >
+              <IconoCorreo />
+              Escribir
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <div className="mt-8 text-center">
+        <PortalInvitarAmigos />
+      </div>
     </>
   );
 }
 
-function CeldaMesView({
-  celda,
-  esActual,
-  onSelect,
-}: {
-  celda: CeldaMes;
-  esActual: boolean;
-  onSelect: () => void;
-}) {
-  const labelMes = MESES_CORTOS[celda.mes - 1];
-  const cls = ESTILO_ESTADO[celda.estado];
+function estadoBarra(estado: Estado, mes: number, mesFiscal: number): EstadoMesBarra {
+  if (estado === "pagado") return "a_tiempo";
+  if (estado === "extemporaneo") return "tarde";
+  if (estado === "en_revision") return "en_revision";
+  if (estado === "vencido" || estado === "pendiente") return "pendiente";
+  if (mes > mesFiscal) return "futuro";
+  return "sin_cuota";
+}
+
+const INICIALES = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+
+function mesesSat(filas: FilaCategoria[]): CeldaMes[] {
+  const sat = filas.find((f) => f.categoria === "federales");
+  if (sat) return sat.meses;
+  return Array.from({ length: 12 }, (_, i) => {
+    const celdas = filas.map((f) => f.meses[i]).filter(Boolean);
+    const estado = peorEstado(celdas.map((c) => c.estado));
+    const monto = celdas.reduce((s, c) => s + c.monto, 0);
+    return { mes: i + 1, estado, monto };
+  });
+}
+
+function peorEstado(estados: Estado[]): Estado {
+  const orden: Estado[] = [
+    "vencido",
+    "en_revision",
+    "extemporaneo",
+    "pendiente",
+    "pagado",
+    "cero",
+    "sin_dato",
+  ];
+  for (const e of orden) if (estados.includes(e)) return e;
+  return "sin_dato";
+}
+
+function IconoCalendario() {
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onSelect}
-        title={tituloCelda(celda)}
-        className={`relative w-full rounded-lg border px-2 py-2 flex flex-col items-center justify-center min-h-[58px] ${cls.bg} ${cls.border} ${esActual ? "ring-2 ring-offset-1 ring-[#1a164d]" : ""}`}
-      >
-      <span className={`text-[11px] font-semibold ${cls.labelColor}`}>
-        {labelMes}
-      </span>
-      <span className={`text-[10px] font-black tabular-nums mt-0.5 ${cls.numColor}`}>
-        {renderValor(celda)}
-      </span>
-      {esActual ? (
-        <span className="hidden sm:block text-[10px] font-semibold text-[#1a164d] leading-none mt-1">
-          Este mes
-        </span>
-      ) : null}
-      {celda.estado === "extemporaneo" && (
-        <span className="absolute -top-1.5 -right-1.5 text-[7px] font-black px-1 rounded-full bg-red-500 text-white shadow">
-          EXT
-        </span>
-      )}
-      </button>
-    </li>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M16 2v4M8 2v4M3 10h18" />
+    </svg>
   );
 }
 
-function renderValor(c: CeldaMes): string {
-  if (c.estado === "pagado" || c.estado === "extemporaneo") {
-    if (c.monto >= 1_000_000) return `${Math.round(c.monto / 1000)}k`;
-    if (c.monto >= 1000) return `${Math.round(c.monto / 100) / 10}k`;
-    return formatMontoImpuesto(c.monto);
-  }
-  if (c.estado === "cero") return "$0";
-  if (c.estado === "pendiente") return "···";
-  if (c.estado === "vencido") return "!";
-  return "—";
-}
-
-function tituloCelda(c: CeldaMes): string {
-  const nombreMes = MESES_NOM[c.mes - 1];
-  if (c.estado === "pagado")
-    return `${nombreMes}: pagado ${formatMontoImpuesto(c.monto)}`;
-  if (c.estado === "extemporaneo")
-    return `${nombreMes}: extemporáneo ${formatMontoImpuesto(c.monto)}`;
-  if (c.estado === "cero") return `${nombreMes}: sin impuestos a pagar`;
-  if (c.estado === "pendiente")
-    return `${nombreMes}: pago pendiente · ${formatMontoImpuesto(c.monto)}`;
-  if (c.estado === "vencido")
-    return `${nombreMes}: plazo vencido sin comprobante · ${formatMontoImpuesto(c.monto)}`;
-  return `${nombreMes}: sin información`;
-}
-
-const ESTILO_ESTADO: Record<
-  Estado,
-  { bg: string; border: string; labelColor: string; numColor: string }
-> = {
-  pagado: {
-    bg: "bg-emerald-50",
-    border: "border-emerald-200",
-    labelColor: "text-emerald-700",
-    numColor: "text-emerald-700",
-  },
-  extemporaneo: {
-    bg: "bg-amber-50",
-    border: "border-amber-300",
-    labelColor: "text-amber-700",
-    numColor: "text-amber-800",
-  },
-  cero: {
-    bg: "bg-slate-100",
-    border: "border-slate-200",
-    labelColor: "text-slate-500",
-    numColor: "text-slate-600",
-  },
-  pendiente: {
-    bg: "bg-white",
-    border: "border-slate-200 border-dashed",
-    labelColor: "text-slate-400",
-    numColor: "text-slate-400",
-  },
-  vencido: {
-    bg: "bg-red-50",
-    border: "border-red-200",
-    labelColor: "text-red-700",
-    numColor: "text-red-700",
-  },
-  sin_dato: {
-    bg: "bg-slate-50",
-    border: "border-slate-100",
-    labelColor: "text-slate-300",
-    numColor: "text-slate-300",
-  },
-};
-
-function Leyenda() {
-  const items: { color: string; label: string }[] = [
-    { color: "bg-emerald-200", label: "Pagado" },
-    { color: "bg-amber-200", label: "Extemporáneo" },
-    { color: "bg-slate-200", label: "Sin pago ($0)" },
-    { color: "bg-white border-dashed", label: "Pendiente" },
-    { color: "bg-red-200", label: "Vencido" },
-    { color: "bg-slate-100", label: "Sin info" },
-  ];
+function IconoCorreo() {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-5 pt-4 border-t border-slate-100">
-      {items.map((it) => (
-        <div key={it.label} className="flex items-center gap-1.5">
-          <span
-            className={`inline-block w-3 h-3 rounded border border-slate-200 ${it.color}`}
-          />
-          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">
-            {it.label}
-          </span>
-        </div>
-      ))}
-    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </svg>
+  );
+}
+
+function IconoPregunta() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.5 1-1.5 2" />
+      <path d="M12 17h.01" />
+    </svg>
   );
 }
 

@@ -52,7 +52,7 @@ type Props = {
   detalleIdInicial?: string | null;
 };
 
-type GrupoId = "vencidos" | "porVencer";
+type GrupoId = "pendientes" | "vencidos" | "porVencer";
 
 function fmtCorta(d: Date) {
   return `${d.getDate()} ${MESES_NOM[d.getMonth()].slice(0, 3).toLowerCase()}`;
@@ -280,7 +280,8 @@ export function ordenarPorUrgencia(
 function grupoDe(t: TarjetaPendiente, hoy: Date): GrupoId {
   const dias = t.vence ? diasHastaFecha(t.vence, hoy) : null;
   if (t.urgente || (dias != null && dias < 0)) return "vencidos";
-  return "porVencer";
+  if (dias != null && dias < 7) return "porVencer";
+  return "pendientes";
 }
 
 function IconTipo({ tipo }: { tipo: TipoPend }) {
@@ -320,95 +321,56 @@ function FilaCard({
   t,
   hoy,
   onOpen,
-  onClose,
 }: {
   t: TarjetaPendiente;
   hoy: Date;
   onOpen: () => void;
-  onClose: () => void;
 }) {
   const dias = t.vence ? diasHastaFecha(t.vence, hoy) : null;
   const vencido = t.urgente || (dias != null && dias < 0);
   const proximo = !vencido && dias != null && dias < 7;
-  const ink = vencido
+
+  const fechaTxt = t.vence
+    ? `${vencido ? "Venció" : "Vence"} ${fmtCorta(t.vence)}`
+    : vencido
+      ? "Venció"
+      : "Pendiente";
+  const punto = vencido
     ? PORTAL_URGENCIA.danger
     : proximo
-      ? PORTAL_URGENCIA.warnInk
-      : "#6b6b80";
-  const soft = vencido
-    ? PORTAL_URGENCIA.dangerSoft
-    : proximo
-      ? PORTAL_URGENCIA.warnSoft
-      : "#f0f0f7";
-  const estado =
-    dias != null && dias < 0 && t.vence
-      ? `Venció el ${fmtCorta(t.vence)} · hace ${Math.abs(dias)} día${
-          Math.abs(dias) === 1 ? "" : "s"
-        }`
-      : dias != null && t.vence
-        ? `Vence el ${fmtCorta(t.vence)}${
-            dias === 0 ? " · hoy" : ` · en ${dias} día${dias === 1 ? "" : "s"}`
-          }`
-        : t.urgente
-          ? "Vencido"
-          : "Pendiente";
-  const paso = t.pasos[t.pasoActual] ?? t.pasos[0];
-  const siguiente = paso?.titulo
-    ? `Falta: ${paso.titulo.toLowerCase()}`
-    : t.explicacion;
-  const puedePagar = t.monto != null && t.monto > 0 && paso?.href;
+      ? PORTAL_URGENCIA.warn
+      : "#1a164d";
 
   return (
-    <div className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(26,22,77,0.06)]">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex min-w-0 flex-1 items-start gap-3 text-left"
-      >
-        <span
-          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-          style={{ backgroundColor: soft, color: ink }}
-        >
-          <IconTipo tipo={t.tipo} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-[#1a164d] leading-snug">
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-[52px] w-full cursor-pointer items-center gap-2.5 py-[10px] pl-[14px] pr-[14px] text-left"
+    >
+      <i
+        className="h-2 w-2 shrink-0 rounded-full"
+        style={{ backgroundColor: punto }}
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 leading-none">
+          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#1a164d]">
             {t.titulo}
           </span>
-          <span
-            className="mt-0.5 block text-[13px] font-medium"
-            style={{ color: ink }}
-          >
-            {estado}
-          </span>
-          <span className="mt-0.5 block text-[13px] font-medium text-[#6b6b80]">
-            {siguiente}
+          {t.monto != null && t.monto > 0 ? (
+            <span className="shrink-0 text-[14px] font-semibold tabular-nums text-[#1a164d]">
+              {fmtMxn(t.monto)}
+            </span>
+          ) : null}
+          <span className="shrink-0 text-[16px] font-medium leading-none text-[#8a8aa0]" aria-hidden>
+            ›
           </span>
         </span>
-      </button>
-      <div className="shrink-0 flex flex-col items-end gap-1.5">
-        <span className="text-[16px] font-bold tabular-nums text-[#1a164d]">
-          {t.monto != null && t.monto > 0 ? fmtMxn(t.monto) : "Por calcular"}
+        <span className="mt-0.5 block text-[12px] font-medium leading-none text-[#8a8aa0]">
+          {fechaTxt}
         </span>
-        {puedePagar ? (
-          <Link
-            href={paso.href}
-            onClick={onClose}
-            className="inline-flex h-7 items-center rounded-full bg-[#1a164d] px-3 text-[12px] font-semibold text-white"
-          >
-            Pagar
-          </Link>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpen}
-            className="inline-flex h-7 items-center rounded-full border border-[#c9c9d6] px-3 text-[12px] font-semibold text-[#1a164d]"
-          >
-            Ver
-          </button>
-        )}
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }
 
@@ -433,10 +395,12 @@ export default function PortalPendientesSheet({
   }, [acciones, impuestosListos, fechaHonorarios, ahora]);
 
   const [detalleId, setDetalleId] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<GrupoId | null>(null);
 
   useEffect(() => {
     if (!open) {
       setDetalleId(null);
+      setFiltro(null);
       return;
     }
     if (detalleIdInicial) setDetalleId(detalleIdInicial);
@@ -449,6 +413,7 @@ export default function PortalPendientesSheet({
 
   const grupos = useMemo(() => {
     const g: Record<GrupoId, TarjetaPendiente[]> = {
+      pendientes: [],
       vencidos: [],
       porVencer: [],
     };
@@ -458,8 +423,10 @@ export default function PortalPendientesSheet({
     return g;
   }, [tarjetas, ahora]);
 
+  const nPendientes = grupos.pendientes.length;
   const nVencidos = grupos.vencidos.length;
   const nPorVencer = grupos.porVencer.length;
+  const visibles = filtro ? grupos[filtro] : tarjetas;
 
   if (detalle) {
     const dias = detalle.vence ? diasHastaFecha(detalle.vence, ahora) : null;
@@ -580,34 +547,51 @@ export default function PortalPendientesSheet({
       <div className="px-6 pb-8 space-y-4" data-rdc-scroll-allow>
         {total > 0 ? (
           <div className="flex flex-wrap gap-2">
-            <span className="inline-flex h-7 items-center rounded-[14px] bg-[#f0f0f7] px-3 text-[13px] font-semibold text-[#1a164d]">
-              {total} pendiente{total === 1 ? "" : "s"}
-            </span>
-            {nVencidos > 0 ? (
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-[14px] bg-[#fff1f0] px-3 text-[13px] font-semibold text-[#c0392b]">
-                <i
-                  className="h-1.5 w-1.5 rounded-full bg-[#c0392b]"
-                  aria-hidden
-                />
-                {nVencidos} vencido{nVencidos === 1 ? "" : "s"}
-              </span>
-            ) : null}
-            {nPorVencer > 0 ? (
-              <span
-                className="inline-flex h-7 items-center gap-1.5 rounded-[14px] px-3 text-[13px] font-semibold"
-                style={{
-                  backgroundColor: PORTAL_URGENCIA.warnSoft,
+            {(
+              [
+                {
+                  id: "pendientes" as const,
+                  label: "Pendientes",
+                  n: nPendientes,
+                  color: "#1a164d",
+                  bg: "#f0f0f7",
+                },
+                {
+                  id: "vencidos" as const,
+                  label: "Vencidos",
+                  n: nVencidos,
+                  color: "#c0392b",
+                  bg: "#fff1f0",
+                },
+                {
+                  id: "porVencer" as const,
+                  label: "Por vencer",
+                  n: nPorVencer,
                   color: PORTAL_URGENCIA.warn,
-                }}
-              >
-                <i
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: PORTAL_URGENCIA.warn }}
-                  aria-hidden
-                />
-                {nPorVencer} por vencer
-              </span>
-            ) : null}
+                  bg: PORTAL_URGENCIA.warnSoft,
+                },
+              ] as const
+            ).map((f) => {
+              const activo = filtro === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFiltro(activo ? null : f.id)}
+                  className="inline-flex h-7 cursor-pointer items-center rounded-[14px] px-3 text-[13px] font-semibold transition-opacity duration-200"
+                  style={{
+                    backgroundColor: f.bg,
+                    color: f.color,
+                    opacity: filtro && !activo ? 0.4 : 1,
+                    border: activo
+                      ? `1.5px solid ${f.color}`
+                      : "1.5px solid transparent",
+                  }}
+                >
+                  {f.label} {f.n}
+                </button>
+              );
+            })}
           </div>
         ) : null}
 
@@ -616,7 +600,11 @@ export default function PortalPendientesSheet({
             <p className="text-[12px] font-medium text-[#6b6b80]">
               Impuestos SAT por pagar
             </p>
-            <p className="mt-1 text-[20px] font-bold tabular-nums text-[#1a164d] leading-none">
+            <p
+              className={`mt-1 text-[20px] font-bold tabular-nums leading-none ${
+                sat > 0 ? "text-[#1a164d]" : "text-[#2f9e6b]"
+              }`}
+            >
               {sat > 0 ? fmtMxn(sat) : "Al día"}
             </p>
           </div>
@@ -624,7 +612,11 @@ export default function PortalPendientesSheet({
             <p className="text-[12px] font-medium text-[#6b6b80]">
               Honorarios RDC por pagar
             </p>
-            <p className="mt-1 text-[20px] font-bold tabular-nums text-[#1a164d] leading-none">
+            <p
+              className={`mt-1 text-[20px] font-bold tabular-nums leading-none ${
+                hon > 0 ? "text-[#1a164d]" : "text-[#2f9e6b]"
+              }`}
+            >
               {hon > 0 ? fmtMxn(hon) : "Al día"}
             </p>
           </div>
@@ -637,34 +629,17 @@ export default function PortalPendientesSheet({
             </p>
           </div>
         ) : (
-          (["vencidos", "porVencer"] as GrupoId[]).map((id) => {
-            const items = grupos[id];
-            if (!items.length) return null;
-            const label = id === "vencidos" ? "VENCIDOS" : "POR VENCER";
-            const color = id === "vencidos" ? "#c0392b" : PORTAL_URGENCIA.warn;
-            return (
-              <section key={id} className="space-y-2">
-                <h3
-                  className="text-[11px] font-bold tracking-[0.08em]"
-                  style={{ color }}
-                >
-                  {label}
-                </h3>
-                <ul className="space-y-2">
-                  {items.map((t) => (
-                    <li key={t.id}>
-                      <FilaCard
-                        t={t}
-                        hoy={ahora}
-                        onOpen={() => setDetalleId(t.id)}
-                        onClose={onClose}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })
+          <ul className="flex flex-col gap-[6px]">
+            {visibles.map((t) => (
+              <li key={t.id}>
+                <FilaCard
+                  t={t}
+                  hoy={ahora}
+                  onOpen={() => setDetalleId(t.id)}
+                />
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </PortalBottomSheet>

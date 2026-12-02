@@ -18,6 +18,8 @@ export type DocumentoSATRef = {
 export type SatPortalCliente = {
   /** El cliente autorizó opinión pública en el portal del SAT. */
   opinionAutorizadaEnSat?: boolean;
+  /** Resultado que marca el despacho: abre el PDF en el portal. */
+  opinionMarcada?: "positiva" | "negativa";
   opinionPublica?: {
     estado: OpinionPublicaEstado;
     mensaje?: string;

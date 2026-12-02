@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   type Cliente,
   type Periodo,
@@ -22,6 +22,11 @@ import PillPaginas from "@/components/portal/PillPaginas";
 type Props = {
   cliente: Cliente;
   periodoVista: Periodo;
+  /** Sin tarjeta ni título: Honorarios pone el encabezado. */
+  embebido?: boolean;
+  /** Cuántas filas mostrar. Sin valor, el año completo. */
+  limite?: number;
+  onTotal?: (total: number) => void;
 };
 
 const EyeIcon = () => (
@@ -68,7 +73,13 @@ function FacturaInactiva() {
   );
 }
 
-export default function FacturasPortal({ cliente, periodoVista }: Props) {
+export default function FacturasPortal({
+  cliente,
+  periodoVista,
+  embebido = false,
+  limite,
+  onTotal,
+}: Props) {
   const { getFacturaPeriodo, periodoHoy } = useClientes();
 
   const aniosTabs = aniosVisiblesPortal(periodoHoy.anio);
@@ -124,10 +135,16 @@ export default function FacturasPortal({ cliente, periodoVista }: Props) {
       })
     );
   }, [aniosTabs, cliente, periodoHoy]);
+  const totalAnio = (filasPorAnio[String(periodoHoy.anio)] ?? []).length;
+  useEffect(() => {
+    if (embebido) onTotal?.(totalAnio);
+  }, [embebido, onTotal, totalAnio]);
+
   if (!clienteTieneMesesVisibles) return null;
 
   const listaDeAnio = (anio: number) => {
-    const filas = filasPorAnio[String(anio)] ?? [];
+    const todas = filasPorAnio[String(anio)] ?? [];
+    const filas = limite ? todas.slice(0, limite) : todas;
     if (filas.length === 0) {
       return (
         <p className="text-[15px] text-slate-400 text-center py-6 leading-relaxed">
@@ -147,7 +164,7 @@ export default function FacturasPortal({ cliente, periodoVista }: Props) {
             ? esMesActual
               ? "text-[var(--portal-navy)]"
               : "text-slate-700"
-            : "text-slate-400";
+            : "text-[#1a164d]";
           return (
             <div
               key={`${p.anio}-${p.mes}`}
@@ -174,6 +191,8 @@ export default function FacturasPortal({ cliente, periodoVista }: Props) {
       </div>
     );
   };
+
+  if (embebido) return listaDeAnio(periodoHoy.anio);
 
   return (
     <div className={`${portalCard} space-y-4`}>

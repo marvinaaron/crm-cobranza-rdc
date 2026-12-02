@@ -9,6 +9,13 @@ export type CuentaBancariaPortal = {
   nota?: string;
 };
 
+/** CLABE Revolut del despacho. El siguiente cambio va solo aquí. */
+export const CLABE_REVOLUT = "170180015575776361";
+
+function clabeEnGrupos(clabe: string): string {
+  return clabe.replace(/(.{4})/g, "$1 ").trim();
+}
+
 export const CUENTAS_BANCARIAS_PORTAL: readonly CuentaBancariaPortal[] = [
   {
     id: "bbva",
@@ -21,8 +28,8 @@ export const CUENTAS_BANCARIAS_PORTAL: readonly CuentaBancariaPortal[] = [
     id: "revolut",
     banco: "Revolut",
     titular: "Aaron Rosales",
-    clabe: "646990404053101877",
-    clabeDisplay: "6469 9040 4053 1018 77",
+    clabe: CLABE_REVOLUT,
+    clabeDisplay: clabeEnGrupos(CLABE_REVOLUT),
     nota: "Cuenta alternativa, por si BBVA no te funciona.",
   },
 ] as const;

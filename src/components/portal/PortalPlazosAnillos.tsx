@@ -89,7 +89,7 @@ export default function PortalPlazosAnillos({ anillos, hoy, onAbrir }: Props) {
   if (visibles.length === 0) return null;
 
   return (
-    <section className="relative z-[1] px-1 -mt-6" aria-label="Faltan para">
+    <section className="relative z-[1] -mt-6" aria-label="Faltan para">
       <PortalCard>
         <PortalSectionTitle
           icon={
@@ -125,12 +125,13 @@ export default function PortalPlazosAnillos({ anillos, hoy, onAbrir }: Props) {
                 onClick={() => onAbrir?.(a)}
                 className="flex flex-col items-center px-0.5 py-1 text-center active:scale-[0.98] transition-transform"
               >
-                <p className="text-[var(--portal-fs-xs)] font-medium text-[var(--portal-text-secondary)] leading-none mb-2">
+                <p className="text-[clamp(11px,3.2vw,13px)] font-medium text-[var(--portal-text-secondary)] leading-none mb-2">
                   {etiquetaCorta(a.id)}
                 </p>
                 <PortalRingProgress
-                  size={80}
-                  stroke={12}
+                  size={104}
+                  stroke={15}
+                  box="clamp(72px, 24vw, 104px)"
                   value={value}
                   max={100}
                   color={color.trazo}
@@ -155,21 +156,24 @@ export default function PortalPlazosAnillos({ anillos, hoy, onAbrir }: Props) {
                   ) : (
                     <>
                       <span
-                        className="text-[24px] font-bold tabular-nums tracking-tight"
-                        style={{ color: color.texto }}
+                        className="font-bold tabular-nums tracking-tight"
+                        style={{ color: color.texto, fontSize: "clamp(18px, 5.5vw, 26px)" }}
                       >
                         {Math.max(0, dias)}
                       </span>
                       <span
-                        className="mt-0.5 text-[11px] font-medium"
-                        style={{ color: color.texto }}
+                        className="mt-0.5 font-medium"
+                        style={{
+                          color: color.texto,
+                          fontSize: "clamp(11px, 3.2vw, 13px)",
+                        }}
                       >
                         días
                       </span>
                     </>
                   )}
                 </PortalRingProgress>
-                <p className="mt-1.5 text-[var(--portal-fs-xs)] font-semibold text-[var(--portal-text-secondary)] leading-none">
+                <p className="mt-1.5 text-[clamp(11px,3.2vw,13px)] font-semibold text-[var(--portal-text-secondary)] leading-none">
                   {fmtDiaMesCorto(a.fecha)}
                 </p>
               </button>

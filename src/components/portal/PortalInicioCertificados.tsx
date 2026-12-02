@@ -80,7 +80,7 @@ export default function PortalInicioCertificados() {
   const sello = data?.sello;
 
   return (
-    <section className="px-1">
+    <section>
       <PortalSectionTitle
         icon={
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -91,7 +91,7 @@ export default function PortalInicioCertificados() {
         Mis certificados
       </PortalSectionTitle>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2 min-[431px]:gap-3">
         <CertCard
           nombre="e.firma SAT"
           tiene={Boolean(efirma?.tiene)}
@@ -151,11 +151,11 @@ function CertCard({
   if (!tiene || dias == null) {
     return (
       <PortalCard className="min-h-[88px] flex flex-col justify-between bg-slate-100/80 dark:bg-white/5 shadow-none">
-        <p className="text-[14px] font-semibold text-[var(--portal-text-secondary)]">
+        <p className="text-[clamp(15px,4.2vw,18px)] font-semibold leading-tight text-[var(--portal-text-secondary)]">
           {nombre}
         </p>
-        <div className="flex items-end justify-between gap-2 mt-2">
-          <p className="text-[var(--portal-fs-xs)] font-medium text-slate-400">
+        <div className="mt-2 flex items-center justify-between gap-2 whitespace-nowrap">
+          <p className="min-w-0 text-[clamp(11px,3.2vw,13px)] font-medium text-slate-400">
             {vacioLabel}
           </p>
           {solicitarHref ? (
@@ -163,7 +163,7 @@ function CertCard({
               href={solicitarHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[var(--portal-fs-xs)] font-semibold text-[var(--portal-navy)]"
+              className="shrink-0 text-[clamp(11px,3.2vw,13px)] font-semibold text-[var(--portal-navy)]"
             >
               Solicitar ›
             </a>
@@ -181,6 +181,7 @@ function CertCard({
       <PortalRingProgress
         size={56}
         stroke={6}
+        box="clamp(48px, 14vw, 56px)"
         value={pct}
         max={100}
         color={t.stroke}
@@ -194,14 +195,14 @@ function CertCard({
         </span>
       </PortalRingProgress>
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold text-[var(--portal-ink)] dark:text-white truncate">
+        <p className="text-[clamp(15px,4.2vw,18px)] font-semibold leading-tight text-[var(--portal-ink)] dark:text-white">
           {nombre}
         </p>
-        <p className={`mt-0.5 text-[var(--portal-fs-xs)] font-semibold ${t.cls}`}>
+        <p className={`mt-0.5 text-[clamp(11px,3.2vw,13px)] font-semibold ${t.cls}`}>
           {dias < 0 ? "Vencido" : t.estado}
         </p>
         {venceLabel ? (
-          <p className="mt-0.5 text-[11px] font-medium text-[var(--portal-text-secondary)] truncate">
+          <p className="mt-0.5 text-[clamp(11px,3.2vw,13px)] font-medium leading-tight text-[var(--portal-text-secondary)]">
             vence {venceLabel}
           </p>
         ) : null}

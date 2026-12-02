@@ -97,16 +97,18 @@ const CloseIcon = () => (
   </svg>
 );
 
-function ImporteGrande({
+export function ImporteGrande({
   value,
   onChange,
   inputRef,
   onFocus,
+  colorLleno = "text-slate-900 dark:text-white",
 }: {
   value: string;
   onChange: (v: string) => void;
-  inputRef: RefObject<HTMLInputElement | null>;
+  inputRef?: RefObject<HTMLInputElement | null>;
   onFocus?: () => void;
+  colorLleno?: string;
 }) {
   const [focused, setFocused] = useState(false);
   const [pop, setPop] = useState(0);
@@ -142,7 +144,7 @@ function ImporteGrande({
         className={`flex items-center justify-center font-extrabold tabular-nums tracking-tight leading-none pointer-events-none ${
           vacio
             ? "text-slate-300 dark:text-white/35"
-            : "text-slate-900 dark:text-white"
+            : colorLleno
         }`}
         style={{ fontSize: 48 }}
       >

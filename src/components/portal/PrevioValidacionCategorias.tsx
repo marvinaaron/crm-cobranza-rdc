@@ -6,9 +6,10 @@ import {
   type RegistroCumplimiento,
   cierreContableCapturado,
   formatMontoImpuesto,
-  formatFechaLimiteImpuestoCorta,
-  getTotalImpuestos,
-  getFechaLimitePrincipal,
+  getSubtotalCategoria,
+  getFechaLimiteCategoria,
+  limiteVencido,
+  pagoValidadoCategoria,
 } from "@/lib/cumplimiento";
 import { useClientes } from "@/context/ClientesContext";
 import { usePortalAuth } from "@/context/PortalAuthContext";
@@ -46,9 +47,16 @@ export default function PrevioValidacionCategorias({
   const cierreOk = cierreContableCapturado(registro);
   const ingresos = cierreOk ? registro.cierreContable?.ingresos ?? 0 : null;
   const gastos = cierreOk ? registro.cierreContable?.gastos ?? 0 : null;
-  const aPagar = getTotalImpuestos(registro);
-  const fechaPago =
-    getFechaLimitePrincipal(registro) || registro.fechaLimite?.trim() || "";
+  const utilidad =
+    ingresos != null && gastos != null
+      ? Math.round((ingresos - gastos) * 100) / 100
+      : null;
+  const { isr, iva } = desgloseSat(registro);
+  const totalSat = getSubtotalCategoria(registro, "federales");
+  const pagadoSat = pagoValidadoCategoria(registro, "federales");
+  const limiteSat = getFechaLimiteCategoria(registro, "federales");
+  const vencidoSat = !pagadoSat && !!limiteSat && limiteVencido(limiteSat);
+  const tonoTotal = pagadoSat ? "pagado" : vencidoSat ? "vencido" : "porVencer";
 
   const nombreCliente =
     perfil?.perfil.nombre?.trim() ||
@@ -94,12 +102,11 @@ export default function PrevioValidacionCategorias({
       target="_blank"
       rel="noopener noreferrer"
       onClick={avisarDuda}
-      className={`inline-flex items-center justify-center w-full py-2.5 rounded-xl border text-[12px] font-semibold ${
-        pausadoPorDuda || avisoDuda
-          ? "border-amber-300 bg-amber-50 text-amber-900"
-          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-      }`}
+      className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1a164d]"
     >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
       {pausadoPorDuda || avisoDuda
         ? "Duda enviada · WhatsApp"
         : "¿Duda del importe? Escríbenos"}
@@ -110,80 +117,106 @@ export default function PrevioValidacionCategorias({
     return duda;
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-[13px] font-semibold text-slate-500 leading-snug">
-          Cifras de {labelPeriodo}
-        </p>
-        {visto ? (
-          <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wide">
-            Visto
-          </span>
-        ) : null}
-      </div>
+  const tono = TONO_TOTAL[tonoTotal];
 
-      <ul className="space-y-2.5">
+  return (
+    <div className="space-y-3">
+      <p className="text-[13px] text-[#8a8aa0]">
+        Así se calculó tu impuesto de {labelPeriodo}
+      </p>
+      <ul>
         <FilaResumen
           label="Ingresos"
           valor={ingresos == null ? "—" : formatMontoImpuesto(ingresos)}
         />
         <FilaResumen
-          label="Gastos"
+          label="− Gastos"
           valor={gastos == null ? "—" : formatMontoImpuesto(gastos)}
         />
+        <li className="my-2 border-t border-[#eef0f4]" />
         <FilaResumen
-          label="A pagar"
-          valor={formatMontoImpuesto(aPagar)}
-          destacado
+          label="= Utilidad"
+          valor={utilidad == null ? "—" : formatMontoImpuesto(utilidad)}
+          fuerte
         />
-        <FilaResumen
-          label="Fecha de pago"
-          valor={
-            fechaPago ? formatFechaLimiteImpuestoCorta(fechaPago) : "Por confirmar"
-          }
-        />
+        <FilaResumen label="Impuesto (ISR)" valor={formatMontoImpuesto(isr)} />
+        {iva > 0 ? (
+          <FilaResumen label="IVA" valor={formatMontoImpuesto(iva)} />
+        ) : null}
       </ul>
-
+      <div
+        className="flex items-center justify-between gap-3 rounded-[12px] px-3 py-3"
+        style={{ backgroundColor: tono.fondo, color: tono.tinta }}
+      >
+        <p className="text-[14px] font-semibold">
+          {pagadoSat ? "Pagado al SAT" : "Total a pagar al SAT"}
+        </p>
+        <p className="text-[18px] font-extrabold tabular-nums">
+          {formatMontoImpuesto(totalSat)}
+        </p>
+      </div>
+      {duda}
       {!visto ? (
         <button
           type="button"
           disabled={marcandoVisto}
           onClick={marcarVisto}
-          className="w-full py-3 rounded-xl bg-[var(--portal-navy)] text-white text-[12px] font-bold hover:opacity-90 disabled:opacity-50"
+          className="text-[13px] font-semibold text-[#1a164d] disabled:opacity-50"
         >
           Marcar como visto
         </button>
       ) : null}
-
-      {duda}
     </div>
   );
+}
+
+const TONO_TOTAL = {
+  vencido: { fondo: "#fff1f0", tinta: "#c0392b" },
+  porVencer: { fondo: "#FFF4E8", tinta: "#F28C28" },
+  pagado: { fondo: "#e9f7ef", tinta: "#2f9e6b" },
+} as const;
+
+function desgloseSat(registro: RegistroCumplimiento) {
+  let isr = 0;
+  let iva = 0;
+  let otros = 0;
+  for (const linea of registro.federales.lineasCaptura) {
+    if (linea.conceptos && linea.conceptos.length > 0) {
+      for (const c of linea.conceptos) {
+        const etiqueta = (c.etiqueta || "").toLowerCase();
+        const monto = c.monto || 0;
+        if (etiqueta.includes("iva")) iva += monto;
+        else if (etiqueta.includes("isr")) isr += monto;
+        else otros += monto;
+      }
+    }
+  }
+  if (isr === 0 && iva === 0) {
+    isr = getSubtotalCategoria(registro, "federales");
+  } else if (otros > 0) {
+    isr += otros;
+  }
+  return {
+    isr: Math.round(isr * 100) / 100,
+    iva: Math.round(iva * 100) / 100,
+  };
 }
 
 function FilaResumen({
   label,
   valor,
-  destacado = false,
+  fuerte = false,
 }: {
   label: string;
   valor: string;
-  destacado?: boolean;
+  fuerte?: boolean;
 }) {
   return (
-    <li className="flex items-baseline justify-between gap-3">
-      <span
-        className={`text-[13px] font-semibold ${
-          destacado ? "text-slate-800" : "text-slate-500"
-        }`}
-      >
+    <li className="flex items-baseline justify-between gap-3 py-1">
+      <span className={`text-[14px] ${fuerte ? "font-bold text-[#1a164d]" : "text-[#8a8aa0]"}`}>
         {label}
       </span>
-      <span
-        className={`text-[15px] font-semibold tabular-nums ${
-          destacado ? "text-slate-900" : "text-slate-800"
-        }`}
-      >
+      <span className={`text-[14px] tabular-nums text-[#1a164d] ${fuerte ? "font-bold" : "font-semibold"}`}>
         {valor}
       </span>
     </li>

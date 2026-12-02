@@ -8,6 +8,7 @@ import {
   formatFechaLimiteImpuestoCorta,
   type RegistroCumplimiento,
   getSubtotalCategoria,
+  pagoValidadoCategoria,
 } from "@/lib/cumplimiento";
 
 type Props = {
@@ -23,13 +24,23 @@ export default function BarraCategoriaPago({ registro, categoria }: Props) {
   if (subtotal <= 0 || !plazo) return null;
 
   const { dias, vencido, progreso, fecha } = plazo;
+  const pagado = pagoValidadoCategoria(registro, categoria);
 
   let mensaje = "";
   if (vencido) mensaje = "Vencido";
   else if (dias === 0) mensaje = "Hoy";
   else if (dias !== null) mensaje = `${dias}d`;
 
-  const barraFill = vencido || dias === 0 ? "bg-red-500" : meta.bar;
+  const barraFill = pagado
+    ? "bg-[#2f9e6b]"
+    : vencido || dias === 0
+      ? "bg-[#c0392b]"
+      : "bg-[#F28C28]";
+  const tintaPlazo = pagado
+    ? "text-[#2f9e6b]"
+    : vencido || dias === 0
+      ? "text-[#c0392b]"
+      : "text-[#F28C28]";
 
   return (
     <div className={`rounded-xl border px-4 py-3 ${meta.border} ${meta.bg}`}>
@@ -49,9 +60,7 @@ export default function BarraCategoriaPago({ registro, categoria }: Props) {
               Plazo de pago
             </p>
             <span
-              className={`text-[9px] font-black uppercase tabular-nums ${
-                vencido || dias === 0 ? "text-red-600" : meta.accent
-              }`}
+              className={`text-[9px] font-black uppercase tabular-nums ${tintaPlazo}`}
             >
               {mensaje}
             </span>

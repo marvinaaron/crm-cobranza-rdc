@@ -23,6 +23,8 @@ import { abrirCorreoEvento } from "@/lib/correo-eventos";
 import { isValidEmail } from "@/lib/email";
 import { portalCard, portalCardTitle } from "@/components/portal/portal-ui";
 import PortalConfirmacionExito from "@/components/portal/PortalConfirmacionExito";
+import { CLASE_PULSO } from "@/components/portal/BotonPulso";
+import PortalCelebracionPago from "@/components/portal/PortalCelebracionPago";
 import VisorArchivoModal, {
   MiniaturaArchivo,
 } from "@/components/VisorArchivo";
@@ -36,6 +38,10 @@ type Props = {
   className?: string;
   /** Pone el id #comprobante (usar una sola vez en la página). */
   esAncla?: boolean;
+  /** Botón navy de la ventana Pagar. El selector de archivo es el mismo. */
+  variante?: "completo" | "boton";
+  cubreTodo?: boolean;
+  onListo?: () => void;
 };
 
 const CamaraIcon = () => (
@@ -61,6 +67,9 @@ export default function SubirComprobante({
   periodo,
   className = "",
   esAncla = false,
+  variante = "completo",
+  cubreTodo = false,
+  onListo,
 }: Props) {
   const {
     subirComprobante,
@@ -136,16 +145,20 @@ export default function SubirComprobante({
       setCorreoEnviado(enviado);
       setMesesEnviados(destinos.map((p) => periodoLabel(p)).join(", "));
       setOk(true);
-      setVisor({
-        dataUrl: preparado.dataUrl,
-        nombreArchivo: preparado.nombreArchivo,
-        tipoMime: preparado.tipoMime,
-      });
-      setTimeout(() => {
-        setOk(false);
-        setCorreoEnviado(false);
-        setMesesEnviados(null);
-      }, 6000);
+      if (variante === "boton") {
+        onListo?.();
+      } else {
+        setVisor({
+          dataUrl: preparado.dataUrl,
+          nombreArchivo: preparado.nombreArchivo,
+          tipoMime: preparado.tipoMime,
+        });
+        setTimeout(() => {
+          setOk(false);
+          setCorreoEnviado(false);
+          setMesesEnviados(null);
+        }, 6000);
+      }
     } catch {
       setError("No se pudo cargar el archivo. Inténtalo de nuevo.");
     } finally {
@@ -198,6 +211,41 @@ export default function SubirComprobante({
       revertirPagosVinculados: true,
     });
   };
+
+  if (variante === "boton") {
+    if (ok) {
+      return (
+        <PortalCelebracionPago
+          titulo={
+            cubreTodo
+              ? "¡Estás al corriente! 🎉"
+              : "¡Listo! Tu pago está en revisión 🎉"
+          }
+        />
+      );
+    }
+    return (
+      <div id={esAncla ? "comprobante" : undefined} className={className}>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPT_COMPROBANTE}
+          className="hidden"
+          onChange={onSeleccionarArchivo}
+        />
+        <button
+          type="button"
+          disabled={ocupado}
+          onClick={() => inputRef.current?.click()}
+          className={`${CLASE_PULSO} flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#1a164d] text-[15px] font-semibold text-white disabled:opacity-60`}
+        >
+          <CamaraIcon />
+          {ocupado ? "Enviando…" : "Ya pagué, subir comprobante"}
+        </button>
+        {error ? <p className="mt-2 text-center text-[12px] text-red-600">{error}</p> : null}
+      </div>
+    );
+  }
 
   return (
     <div

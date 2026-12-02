@@ -12,6 +12,7 @@ import type {
 import { fmtMxn } from "@/components/portal/portal-ui";
 import DesglosePagoTarjeta from "@/components/portal/DesglosePagoTarjeta";
 import { AppleLogo } from "@/components/publico/PaymentMethodLogos";
+import { EnlacePagoAutomatico } from "@/components/portal/PortalPagoAutomatico";
 
 type Props = {
   cliente: Cliente;
@@ -109,58 +110,61 @@ export default function PagoStripeHonorarios({
   }
 
   if (embedded) {
+    const concepto =
+      extras.length > 0 && pagos.length === 0
+        ? "Trabajo adicional"
+        : `Honorarios (${pagos.length} ${pagos.length === 1 ? "mes" : "meses"})`;
     return (
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[13px] text-slate-500">Total con tarjeta</p>
-            <p className="mt-0.5 text-[28px] font-bold text-slate-900 tabular-nums leading-none">
-              {fmtMxn(desglose.total, 2)}
-            </p>
-            <p className="mt-1 text-[13px] text-slate-500 leading-snug">
-              {fmtMxn(desglose.montoHonorarios, 2)}
-              {pagos.length > 0 && extras.length > 0
-                ? " (honorarios y adicional)"
-                : extras.length > 0
-                  ? " de trabajo adicional"
-                  : pagos.length > 1
-                    ? ` · ${pagos.length} meses`
-                    : " de honorarios"}
-              {" + comisión Stripe"}
-            </p>
-          </div>
-          <span className="shrink-0 mt-1 w-11 h-11 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+      <div className="space-y-3">
+        <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)]">
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#EEEDFF] text-[#635BFF]">
             <CardIcon />
           </span>
-        </div>
-        {!stripeHabilitado ? (
-          <p className="text-[15px] text-amber-800 leading-relaxed rounded-xl bg-amber-50 px-4 py-3">
-            El pago con tarjeta no está disponible. Usa transferencia.
-          </p>
-        ) : (
-          <>
+          <div className="space-y-2 text-[14px]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#6b6b85]">{concepto}</span>
+              <span className="font-semibold tabular-nums text-[#1a164d]">
+                {fmtMxn(desglose.montoHonorarios, 2)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#6b6b85]">Comisión Stripe</span>
+              <span className="font-semibold tabular-nums text-[#1a164d]">
+                {fmtMxn(desglose.comision, 2)}
+              </span>
+            </div>
+            <div className="border-t border-[#eef0f4] pt-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-bold text-[#1a164d]">Total</span>
+                <span className="font-bold tabular-nums text-[#1a164d]">
+                  {fmtMxn(desglose.total, 2)}
+                </span>
+              </div>
+            </div>
+          </div>
+          {!stripeHabilitado ? (
+            <p className="mt-3 text-[15px] leading-relaxed text-amber-800">
+              El pago con tarjeta no está disponible. Usa transferencia.
+            </p>
+          ) : (
             <button
               type="button"
               onClick={() => void iniciarPago()}
               disabled={cargando}
-              className="w-full h-12 rounded-xl bg-[#1a164d] text-white text-[17px] font-semibold disabled:opacity-60 flex items-center justify-between px-5"
+              className="mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#635BFF] text-[15px] font-semibold text-white shadow-[0_4px_12px_rgba(99,91,255,0.25)] transition-colors duration-150 hover:bg-[#4B45C6] active:bg-[#4B45C6] disabled:opacity-60"
             >
-              {cargando ? (
-                <span className="w-full text-center">Redirigiendo a Stripe…</span>
-              ) : (
-                <>
-                  <span className="w-5" aria-hidden />
-                  <span>{etiquetaBoton}</span>
-                  <ArrowRightIcon />
-                </>
-              )}
+              {cargando ? "Redirigiendo a Stripe…" : etiquetaBoton}
+              {cargando ? null : <ArrowRightIcon />}
             </button>
+          )}
+          <div className="mt-3">
             <NotaStripeApple />
-          </>
-        )}
-        {error ? (
-          <p className="text-[13px] text-red-600 text-center">{error}</p>
-        ) : null}
+          </div>
+          {error ? (
+            <p className="mt-2 text-center text-[13px] text-red-600">{error}</p>
+          ) : null}
+        </div>
+        <EnlacePagoAutomatico cliente={cliente} />
       </div>
     );
   }
@@ -242,8 +246,8 @@ export default function PagoStripeHonorarios({
 
 function NotaStripeApple() {
   return (
-    <p className="text-[13px] text-slate-500 text-center leading-snug flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5">
-      <span>En Stripe puedes pagar con tarjeta o</span>
+    <p className="flex flex-wrap items-center justify-center gap-x-1 text-center text-[12px] leading-snug text-[#6b6b85]">
+      <span>🔒 Pago seguro con Stripe · Tarjeta o</span>
       <span className="inline-flex items-center gap-0.5 text-slate-800 font-semibold">
         <AppleLogo className="h-3.5 w-3.5 text-slate-800" />
         Pay

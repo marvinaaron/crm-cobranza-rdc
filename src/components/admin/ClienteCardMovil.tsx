@@ -13,6 +13,7 @@ import type { Pendiente } from "@/lib/pendientes";
 import AvatarCliente from "@/components/admin/AvatarCliente";
 import WorkflowCircleMini from "@/components/admin/WorkflowCircleMini";
 import PildoraPendientesCliente from "@/components/admin/PildoraPendientesCliente";
+import PildoraPagoAutomatico from "@/components/admin/PildoraPagoAutomatico";
 
 export type ClienteCardMovilProps = {
   cliente: Cliente;
@@ -75,6 +76,7 @@ export default function ClienteCardMovil({
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900 leading-tight truncate">
               {cliente.razonSocial}
+              <PildoraPagoAutomatico clienteId={cliente.id} />
             </p>
             <p className="text-[11px] font-mono text-slate-500 uppercase tracking-wide truncate mt-0.5">
               {cliente.rfc}

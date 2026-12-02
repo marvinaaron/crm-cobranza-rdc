@@ -96,7 +96,11 @@ export async function PATCH(request: NextRequest) {
   const guard = await requireModulo("cumplimiento");
   if (guard instanceof NextResponse) return guard;
 
-  let body: { clienteId?: number; opinionAutorizadaEnSat?: boolean };
+  let body: {
+    clienteId?: number;
+    opinionAutorizadaEnSat?: boolean;
+    opinionMarcada?: "positiva" | "negativa";
+  };
   try {
     body = await request.json();
   } catch {
@@ -115,10 +119,18 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Cliente no encontrado." }, { status: 404 });
     }
 
-    const sat: SatPortalCliente = {
-      ...cliente.satPortal,
-      opinionAutorizadaEnSat: body.opinionAutorizadaEnSat === true,
-    };
+    const marca =
+      body.opinionMarcada === "positiva" || body.opinionMarcada === "negativa"
+        ? body.opinionMarcada
+        : null;
+    if (typeof body.opinionAutorizadaEnSat !== "boolean" && !marca) {
+      return NextResponse.json({ error: "Nada que guardar." }, { status: 400 });
+    }
+    const sat: SatPortalCliente = { ...cliente.satPortal };
+    if (typeof body.opinionAutorizadaEnSat === "boolean") {
+      sat.opinionAutorizadaEnSat = body.opinionAutorizadaEnSat;
+    }
+    if (marca) sat.opinionMarcada = marca;
     const actualizado = { ...cliente, satPortal: sat };
     await actualizarClienteEnDb(actualizado);
 

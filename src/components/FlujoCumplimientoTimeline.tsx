@@ -45,6 +45,10 @@ type Props = {
   puntosGrandes?: boolean;
   /** Portal: al tocar un punto se explica qué es ese paso. */
   explicarAlTocar?: boolean;
+  /** Color de la obligación para los pasos hechos y el actual. */
+  acento?: string;
+  /** Portal: muestra este paso (1–7) de la obligación elegida. */
+  pasoForzado?: number;
 };
 
 /** Etiquetas de los pills, tomadas de la fuente única (portal = admin = cobranza). */
@@ -105,6 +109,8 @@ export default function FlujoCumplimientoTimeline({
   esquemaVerdeGris = false,
   puntosGrandes = false,
   explicarAlTocar = false,
+  acento,
+  pasoForzado,
 }: Props) {
   const { getCumplimientoPeriodo } = useClientes();
   const registro = getCumplimientoPeriodo(cliente.id, periodo);
@@ -282,14 +288,33 @@ export default function FlujoCumplimientoTimeline({
   }
 
   if (variante === "compacto" && esquemaVerdeGris) {
+    const pasosPortal =
+      pasoForzado && pasoForzado >= 1
+        ? pasos.map((paso, i) => ({
+            ...paso,
+            estado:
+              paso.estado === "omitido"
+                ? ("omitido" as EstadoPaso)
+                : i + 1 < pasoForzado
+                  ? ("completo" as EstadoPaso)
+                  : i + 1 === pasoForzado
+                    ? ("actual" as EstadoPaso)
+                    : ("pendiente" as EstadoPaso),
+          }))
+        : pasos;
+    const hechos = pasosPortal.filter((p) => p.estado === "completo").length;
+    const relevantes = pasosPortal.filter((p) => p.estado !== "omitido").length;
+    const porcentajePortal =
+      relevantes === 0 ? 0 : Math.round((hechos / relevantes) * 100);
     return (
       <RailVerdeGris
-        pasos={pasos}
-        porcentaje={porcentaje}
+        pasos={pasosPortal}
+        porcentaje={porcentajePortal}
         pasoSeleccionado={pasoSeleccionado}
         onSeleccionarPaso={onSeleccionarPaso}
         puntosGrandes={puntosGrandes}
         explicarAlTocar={explicarAlTocar}
+        acento={acento}
       />
     );
   }
@@ -429,6 +454,7 @@ function RailVerdeGris({
   onSeleccionarPaso,
   puntosGrandes,
   explicarAlTocar,
+  acento,
 }: {
   pasos: Paso[];
   porcentaje: number;
@@ -436,6 +462,7 @@ function RailVerdeGris({
   onSeleccionarPaso?: (paso: 1 | 2 | 3 | 4 | 5 | 6 | 7) => void;
   puntosGrandes: boolean;
   explicarAlTocar: boolean;
+  acento?: string;
 }) {
   const idxActual = pasos.findIndex((p) => p.estado === "actual");
   const pasoEnCurso =
@@ -462,6 +489,12 @@ function RailVerdeGris({
   const tam = puntosGrandes
     ? { normal: "h-3.5 w-3.5", foco: "h-4 w-4" }
     : { normal: "h-2 w-2", foco: "h-2.5 w-2.5" };
+  const portal = explicarAlTocar && !onSeleccionarPaso;
+  const pasoNum =
+    idxActual >= 0 ? idxActual + 1 : porcentaje >= 100 ? pasos.length : 1;
+  const nombrePaso = pasoEnCurso
+    ? (EXPLICACION_PASO[pasoEnCurso.id] ?? pasoEnCurso.label).split(".")[0]
+    : "";
 
   return (
     <div>
@@ -479,18 +512,36 @@ function RailVerdeGris({
             const clickable =
               (!omitido && !!onSeleccionarPaso) ||
               (!omitido && explicarAlTocar);
-            const dot = omitido
-              ? "bg-slate-200"
-              : completo
-                ? "bg-emerald-500"
-                : seleccionado
-                  ? "bg-white ring-2 ring-slate-400 ring-offset-2"
-                  : "bg-white ring-2 ring-slate-300";
+            const actualPortal = portal && paso.estado === "actual";
+            const dot = portal
+              ? omitido
+                ? "bg-[#e8e8f0]"
+                : completo || actualPortal
+                  ? ""
+                  : "bg-[#e8e8f0]"
+              : omitido
+                ? "bg-slate-200"
+                : completo
+                  ? "bg-emerald-500"
+                  : seleccionado
+                    ? "bg-white ring-2 ring-slate-400 ring-offset-2"
+                    : "bg-white ring-2 ring-slate-300";
             const nodo = (
               <span
                 className={`relative z-10 block rounded-full transition-all ${
-                  seleccionado ? tam.foco : tam.normal
+                  actualPortal
+                    ? "h-[14px] w-[14px]"
+                    : portal
+                      ? "h-2.5 w-2.5"
+                      : seleccionado
+                        ? tam.foco
+                        : tam.normal
                 } ${dot}`}
+                style={
+                  portal && acento && (completo || actualPortal)
+                    ? { backgroundColor: acento }
+                    : undefined
+                }
               />
             );
             return (
@@ -524,28 +575,48 @@ function RailVerdeGris({
                   <span
                     aria-hidden
                     className={`h-0.5 flex-1 rounded-full ${
-                      omitido
-                        ? "bg-slate-100"
-                        : completo
-                          ? "bg-emerald-400"
-                          : "bg-slate-200"
+                      portal
+                        ? omitido || !completo
+                          ? "bg-[#e8e8f0]"
+                          : ""
+                        : omitido
+                          ? "bg-slate-100"
+                          : completo
+                            ? "bg-emerald-400"
+                            : "bg-slate-200"
                     }`}
+                    style={portal && acento && completo ? { backgroundColor: acento } : undefined}
                   />
                 ) : null}
               </li>
             );
           })}
         </ol>
-        <p className="shrink-0 text-[11px] font-semibold text-slate-500 tabular-nums inline-flex items-center gap-1">
-          {porcentaje >= 100 ? (
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white text-[11px] font-bold">
-              ✓
-            </span>
-          ) : null}
-          {etiquetaDerecha ?? ""}
-          <span className="ml-0.5 font-bold text-emerald-600">{porcentaje}%</span>
-        </p>
+        {portal ? null : (
+          <p className="shrink-0 text-[11px] font-semibold text-slate-500 tabular-nums inline-flex items-center gap-1">
+            {porcentaje >= 100 ? (
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white text-[11px] font-bold">
+                ✓
+              </span>
+            ) : null}
+            {etiquetaDerecha ?? ""}
+            <span className="ml-0.5 font-bold text-emerald-600">{porcentaje}%</span>
+          </p>
+        )}
       </div>
+      {portal ? (
+        <div className="mt-2.5 flex items-center justify-between gap-3">
+          <p className="min-w-0 text-[13px] font-semibold text-[#1a164d]">
+            Paso {pasoNum} de {pasos.length} · {nombrePaso}
+          </p>
+          <p
+            className="shrink-0 text-[13px] font-semibold tabular-nums"
+            style={{ color: acento ?? "#2f9e6b" }}
+          >
+            {porcentaje}%
+          </p>
+        </div>
+      ) : null}
       {explicarAlTocar && inspeccion != null && explicacion ? (
         <p className="mt-2 text-[13px] text-slate-500 leading-snug">
           {explicacion}

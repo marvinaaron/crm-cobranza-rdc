@@ -545,6 +545,18 @@ export function pagoMarcadoManualCategoria(
   return !!reg?.pagoMarcadoManualCategorias?.[cat];
 }
 
+/** El pago confirmado es posterior a la fecha límite del mes. */
+export function pagoTardeCategoria(
+  reg: RegistroCumplimiento | undefined,
+  cat: CategoriaId
+): boolean {
+  const fecha = reg?.pagoFechaCategorias?.[cat];
+  if (!fecha || !reg) return false;
+  const limite = getFechaLimiteCategoria(reg, cat);
+  if (!limite) return false;
+  return fecha > limite.slice(0, 10);
+}
+
 export function todosPagosValidados(
   reg: RegistroCumplimiento | undefined,
   categoriasPermitidas?: CategoriaId[]
