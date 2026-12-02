@@ -1,22 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useNavThumb } from "@/hooks/useNavThumb";
 import { usePortalAuth } from "@/context/PortalAuthContext";
 import { usePortalPerfil } from "@/components/portal/PortalPerfilContext";
-import PeriodoSelector from "@/components/PeriodoSelector";
 import PeriodoSelectorMovil from "@/components/admin/PeriodoSelectorMovil";
 import PeriodoSelectorTopBar from "@/components/PeriodoSelectorTopBar";
 import { useClientes } from "@/context/ClientesContext";
 import { badgesPortalCliente } from "@/lib/notificaciones-badges";
 import RegistrarServiceWorker from "@/components/portal/RegistrarServiceWorker";
 import AppBadgeSync from "@/components/AppBadgeSync";
-import BadgeTabPopover from "@/components/BadgeTabPopover";
 import BottomNavPortal from "@/components/portal/BottomNavPortal";
 import MiCuentaTabs from "@/components/portal/MiCuentaTabs";
 import HaciendaNav from "@/components/portal/HaciendaNav";
+import PortalPerfilMenu from "@/components/portal/PortalPerfilMenu";
+import PortalCompletaEstado, {
+  limpiarAvisoEstadoSesion,
+} from "@/components/portal/PortalCompletaEstado";
+import { compartirSitioRdc } from "@/components/portal/PortalEnlacesUtilidad";
 import SessionTimeoutGuard from "@/components/SessionTimeoutGuard";
 import NotificacionesBell from "@/components/NotificacionesBell";
 import NotificacionDetalleHost from "@/components/NotificacionDetalleSheet";
@@ -27,79 +29,12 @@ import PortalCumpleanosCelebracion from "@/components/portal/PortalCumpleanosCel
 import PortalOnboarding from "@/components/portal/PortalOnboarding";
 import PortalPushRequerido from "@/components/portal/PortalPushRequerido";
 import PortalBuscador from "@/components/portal/PortalBuscador";
-import PortalEnlacesUtilidad from "@/components/portal/PortalEnlacesUtilidad";
 import PortalModoVisorGuard from "@/components/portal/PortalModoVisorGuard";
 import Logo from "@/components/publico/Logo";
 import {
   destinoPortalPrincipal,
-  modoPortalCliente,
-  portalMuestraEncargos,
-  portalMuestraHonorarios,
-  portalMuestraDeclaracionAnual,
   portalMuestraSituacionFiscal,
 } from "@/lib/config-portal-cliente";
-
-const InicioIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-);
-
-const PerfilIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-);
-
-const HonorariosIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-);
-
-const CumplimientoIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>
-);
-
-const EncargosIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-);
-
-const ChevronRightIcon = ({ abierto }: { abierto?: boolean }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={`shrink-0 transition-transform ${abierto ? "rotate-90" : ""}`}
-    aria-hidden
-  >
-    <path d="m9 18 6-6-6-6" />
-  </svg>
-);
-
-type SubMenuItem = { name: string; href: string };
-type MenuItem = {
-  name: string;
-  href?: string;
-  icon: React.ReactNode;
-  children?: SubMenuItem[];
-};
-
-// Menú lateral estilo Konta: ítems con submenú muestran chevron.
-const menuItems: MenuItem[] = [
-  { name: "Inicio", href: "/portal/inicio", icon: <InicioIcon /> },
-  {
-    name: "Declaraciones",
-    icon: <CumplimientoIcon />,
-    children: [
-      { name: "Este mes", href: "/portal/cumplimiento" },
-      { name: "Situación fiscal", href: "/portal/sat" },
-    ],
-  },
-  { name: "Honorarios", href: "/portal/honorarios", icon: <HonorariosIcon /> },
-  { name: "Solicitudes", href: "/portal/encargos", icon: <EncargosIcon /> },
-  { name: "Perfil", href: "/portal/perfil", icon: <PerfilIcon /> },
-];
 
 const TITULOS_PAGINA: Record<string, string> = {
   "/portal/inicio": "Inicio",
@@ -110,14 +45,14 @@ const TITULOS_PAGINA: Record<string, string> = {
   "/portal/hacienda/proveedores": "Hacienda · Proveedores",
   "/portal/honorarios": "Honorarios",
   "/portal/encargos": "Solicitudes",
-  "/portal/perfil": "Perfil",
+  "/portal/perfil": "Ajustes",
 };
 
 export default function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { cliente, logout } = usePortalAuth();
-  const { perfil } = usePortalPerfil();
+  const { perfil, loading: perfilCargando } = usePortalPerfil();
   const {
     irAPeriodoActual,
     irAPeriodoFiscalVigente,
@@ -138,25 +73,79 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const esMiCuenta =
     pathname === "/portal/cumplimiento" ||
     pathname === "/portal/sat";
-  const [miCuentaAbierto, setMiCuentaAbierto] = useState(esMiCuenta);
-  const navTrackRef = useRef<HTMLElement>(null);
+  const [perfilAbierto, setPerfilAbierto] = useState(false);
+  const [perfilDestino, setPerfilDestino] = useState<"archivos" | "datos" | null>(null);
+  const [enfocarEstado, setEnfocarEstado] = useState(false);
+  const [invitacionCopiada, setInvitacionCopiada] = useState(false);
+  const [perfilCarpeta, setPerfilCarpeta] = useState<string | null>(null);
+  const [scrollHeaderSolido, setScrollHeaderSolido] = useState(false);
+  const esInicio = pathname === "/portal/inicio";
+  /** En Inicio solo opaco con scrollY ≥ 10; en el resto siempre sólido. */
+  const headerSolido = !esInicio || scrollHeaderSolido;
 
   useEffect(() => {
-    if (esMiCuenta) setMiCuentaAbierto(true);
-  }, [esMiCuenta]);
+    setPerfilAbierto(false);
+    setPerfilDestino(null);
+    setPerfilCarpeta(null);
+    setEnfocarEstado(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const abrirArchivos = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ carpeta?: string }>).detail;
+      setPerfilCarpeta(detail?.carpeta ?? null);
+      setPerfilDestino("archivos");
+      setPerfilAbierto(true);
+    };
+    window.addEventListener("rdc:abrir-perfil-archivos", abrirArchivos);
+    return () =>
+      window.removeEventListener("rdc:abrir-perfil-archivos", abrirArchivos);
+  }, []);
+
+  useEffect(() => {
+    if (!esInicio) {
+      setScrollHeaderSolido(false);
+      return;
+    }
+    const onScroll = () => {
+      setScrollHeaderSolido(window.scrollY >= 10);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [esInicio]);
+
+  /** theme-color: navy en Inicio (hero edge-to-edge); claro en el resto. */
+  useEffect(() => {
+    const meta =
+      document.querySelector('meta[name="theme-color"]') ??
+      (() => {
+        const m = document.createElement("meta");
+        m.setAttribute("name", "theme-color");
+        document.head.appendChild(m);
+        return m;
+      })();
+    meta.setAttribute(
+      "content",
+      esInicio && !headerSolido ? "#1a164d" : "#ffffff"
+    );
+  }, [esInicio, headerSolido]);
 
   useEffect(() => {
     if (!cliente) return;
     void fetch("/api/portal/presencia", { method: "POST" }).catch(() => {});
   }, [cliente]);
 
+  // Nombre visible = razón social (el alias solo afecta el saludo de inicio).
   const nombreParaSidebar =
-    perfil?.perfil.nombre?.trim() ||
     perfil?.razonSocial?.trim() ||
     cliente?.razonSocial?.trim() ||
     "Mi cuenta";
-  const inicialSidebar = nombreParaSidebar.charAt(0).toUpperCase() || "C";
+  const inicialSidebar =
+    (perfil?.perfil.nombre?.trim() || nombreParaSidebar).charAt(0).toUpperCase() ||
+    "C";
   const avatarUrl = perfil?.perfil.avatarUrl;
+  const faltaEstado = !perfilCargando && !!perfil && !perfil.perfil.estado;
 
   useEffect(() => {
     if (esCumplimiento) return;
@@ -168,85 +157,126 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   }, [pathname, esCumplimiento, esHacienda, irAPeriodoActual, irAPeriodoFiscalVigente]);
 
   const onLogout = async () => {
+    limpiarAvisoEstadoSesion();
     await logout();
     router.replace("/portal/login");
     router.refresh();
   };
 
+  const abrirPerfil = () => {
+    setEnfocarEstado(false);
+    setPerfilDestino(null);
+    setPerfilAbierto(true);
+  };
+
+  const abrirPerfilEstado = () => {
+    setPerfilDestino("datos");
+    setEnfocarEstado(true);
+    setPerfilAbierto(true);
+  };
+
+  async function invitarAmigos() {
+    const resultado = await compartirSitioRdc();
+    if (resultado !== "copied") return;
+    setInvitacionCopiada(true);
+    window.setTimeout(() => setInvitacionCopiada(false), 2000);
+  }
+
   const tituloPagina =
     TITULOS_PAGINA[pathname] ??
     (pathname.startsWith("/portal/hacienda") ? "Visor fiscal" : "Portal");
 
-  const modoPortal = cliente ? modoPortalCliente(cliente) : "completo";
-  const { thumb: navThumb, on: navThumbOn } = useNavThumb(navTrackRef, [
-    pathname,
-    miCuentaAbierto,
-    modoPortal,
-  ]);
-
-  const navItems = useMemo(() => {
-    if (!cliente || modoPortal === "completo") return menuItems;
-
-    const items: MenuItem[] = [];
-
-    if (modoPortal !== "solo_visor") {
-      items.push({ name: "Inicio", href: "/portal/inicio", icon: <InicioIcon /> });
-    }
-
-    if (portalMuestraDeclaracionAnual(cliente) && modoPortal === "asalariado_anual") {
-      items.push({
-        name: "Declaraciones",
-        icon: <CumplimientoIcon />,
-        children: [{ name: "Declaración anual", href: "/portal/cumplimiento" }],
-      });
-    }
-
-    if (portalMuestraHonorarios(cliente)) {
-      items.push({ name: "Honorarios", href: "/portal/honorarios", icon: <HonorariosIcon /> });
-    }
-    if (portalMuestraEncargos(cliente)) {
-      items.push({ name: "Solicitudes", href: "/portal/encargos", icon: <EncargosIcon /> });
-    }
-
-    items.push({ name: "Perfil", href: "/portal/perfil", icon: <PerfilIcon /> });
-    return items;
-  }, [cliente, modoPortal]);
-
   const inicioHref = cliente ? destinoPortalPrincipal(cliente) : "/portal/inicio";
 
+  const overHero = esInicio && !headerSolido;
+
   return (
-    <div className="rdc-portal flex min-h-dvh bg-[var(--portal-surface)]">
+    <div className="rdc-portal flex min-h-dvh bg-[#f5f5f9]">
+      {/* Overscroll iOS: franja navy solo arriba del hero, no en el body. */}
+      {esInicio ? (
+        <div
+          className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-[calc(env(safe-area-inset-top)+3.5rem)] bg-[#1a164d]"
+          aria-hidden
+        />
+      ) : null}
       <RegistrarServiceWorker />
       <AppBadgeSync count={noLeidas} />
       <NotificacionDetalleHost />
       {cliente ? <PortalOnboarding clienteId={cliente.id} /> : null}
+      {cliente ? <PortalCompletaEstado /> : null}
       {cliente ? <PortalModoVisorGuard cliente={cliente} /> : null}
       {cliente ? <PortalPushRequerido /> : null}
       <PortalEfirmaRecordatorio />
       <PortalCumpleanosCelebracion />
       <SessionTimeoutGuard rutaLogin="/portal/login" onCerrarSesion={() => void logout()} />
 
-      {/* Header móvil — bloque blanco redondeado; el inset superior queda
-          libre para reloj/batería (no metemos el contenido bajo el notch). */}
-      <header className="rdc-app-chrome lg:hidden fixed top-0 left-0 right-0 z-30 pt-[env(safe-area-inset-top)] bg-white dark:bg-[#242426] rounded-b-[1.75rem] shadow-[0_10px_28px_rgba(15,23,42,0.08)]">
-        <div className="relative h-14 flex items-center justify-between gap-2 px-3">
-          <div className="flex items-center gap-0.5 shrink-0 min-w-[72px]">
-            <Link href={inicioHref} className="flex items-center shrink-0 px-1" aria-label="RDC Portal · Inicio">
-              <Logo mark="r" variante="auto" alto={22} />
+      {/* Topbar: en Inicio transparente sobre navy del hero; al scrollY ≥ 10 blanco/90 */}
+      <header
+        className={`rdc-app-chrome fixed top-0 left-0 right-0 z-30 pt-[env(safe-area-inset-top)] transition-[background-color,backdrop-filter,box-shadow,color] duration-200 ${
+          overHero
+            ? "bg-transparent !bg-transparent shadow-none border-0 rounded-none backdrop-blur-none"
+            : esInicio
+              ? "bg-white/90 dark:bg-[#242426]/90 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:rounded-none"
+              : "bg-white dark:bg-[#242426] rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:bg-[var(--portal-surface)] lg:rounded-none lg:shadow-none lg:border-b lg:border-slate-200/70"
+        }`}
+        data-inicio-over-hero={overHero ? "1" : undefined}
+        style={
+          overHero
+            ? {
+                backgroundColor: "transparent",
+                backgroundImage: "none",
+                backdropFilter: "none",
+                WebkitBackdropFilter: "none",
+                boxShadow: "none",
+              }
+            : undefined
+        }
+      >
+        <div className="relative h-14 flex items-center justify-between gap-2 px-3 lg:px-6">
+          <div className="flex items-center gap-1 shrink-0 min-w-0">
+            <Link
+              href={inicioHref}
+              className="flex items-center shrink-0 px-1"
+              aria-label="RDC Portal · Inicio"
+            >
+              <Logo
+                mark="r"
+                variante={overHero ? "white" : "auto"}
+                alto={22}
+              />
             </Link>
             {(esCumplimiento || esHacienda || esHonorarios) && (
-              <PeriodoSelectorMovil modoFiscal={esCumplimiento || esHacienda} acento="navy" />
+              <div className="lg:hidden">
+                <PeriodoSelectorMovil modoFiscal={esCumplimiento || esHacienda} acento="navy" />
+              </div>
             )}
           </div>
 
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-24">
-            <p className="text-[15px] font-semibold text-slate-900 dark:text-white truncate max-w-full">
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-24 lg:static lg:inset-auto lg:pointer-events-auto lg:px-0 lg:flex-1 lg:justify-start lg:min-w-0">
+            <p
+              className={`text-[15px] lg:text-sm font-semibold lg:font-medium truncate max-w-full transition-colors duration-200 ${
+                overHero
+                  ? "text-white"
+                  : "text-[#1a164d] dark:text-white lg:text-slate-500"
+              }`}
+            >
               {tituloPagina}
             </p>
           </div>
 
-          <div className="flex items-center gap-0.5 shrink-0 -mr-1">
-            <PortalBuscador />
+          <div
+            className={`flex items-center gap-0.5 shrink-0 -mr-1 lg:mr-0 lg:gap-2 transition-colors duration-200 ${
+              overHero
+                ? "text-white [&_button]:text-white [&_svg]:text-white"
+                : "text-[#1a164d]"
+            }`}
+          >
+            <div className="hidden lg:block">
+              <PortalBuscador variante="barra" />
+            </div>
+            <div className="lg:hidden">
+              <PortalBuscador />
+            </div>
             {cliente ? (
               <NotificacionesBell
                 destinatario="cliente"
@@ -256,29 +286,58 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 escucharEventoGlobal
               />
             ) : (
-              <div className="w-9" aria-hidden />
+              <div className="w-9 lg:hidden" aria-hidden />
             )}
-            <Link
-              href="/portal/perfil"
-              className="flex items-center pl-3 ml-1 pr-2 border-l border-slate-200/80 dark:border-[var(--rdc-dark-line)]"
-              aria-label="Perfil"
+            {(esCumplimiento || esHacienda || esHonorarios) && (
+              <div className="hidden lg:block">
+                <PeriodoSelectorTopBar
+                  modoFiscal={esCumplimiento || esHacienda}
+                  acento="navy"
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={faltaEstado ? abrirPerfilEstado : abrirPerfil}
+              className="flex items-center pl-2 ml-0.5 pr-1"
+              aria-label={
+                faltaEstado
+                  ? "Completa tu perfil: falta el estado donde vives"
+                  : "Abrir mi perfil"
+              }
+              aria-expanded={perfilAbierto}
               title={nombreParaSidebar}
             >
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-full bg-[var(--portal-navy-soft)] text-[var(--portal-navy)] text-xs font-bold overflow-hidden ${
-                  esPerfil
-                    ? "ring-2 ring-[var(--portal-navy)]"
-                    : "ring-1 ring-[var(--portal-navy-border)]"
-                }`}
-              >
-                {avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  inicialSidebar
-                )}
+              <span className="relative">
+                <span
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold overflow-hidden transition-colors duration-200 ${
+                    overHero
+                      ? "bg-white text-[#1a164d] ring-2 ring-white"
+                      : "bg-[var(--portal-navy-soft)] text-[#1a164d] ring-1 ring-[var(--portal-navy-border)]"
+                  } ${
+                    esPerfil || perfilAbierto
+                      ? "ring-2 ring-[#1a164d]"
+                      : ""
+                  }`}
+                >
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    inicialSidebar
+                  )}
+                </span>
+                {faltaEstado ? (
+                  <span
+                    className="rdc-estado-pulso pointer-events-none absolute -top-1 -right-1 z-10 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white text-[11px] font-extrabold leading-none"
+                    style={{ backgroundColor: "#FFCC00", color: "#1a164d" }}
+                    aria-hidden
+                  >
+                    !
+                  </span>
+                ) : null}
               </span>
-            </Link>
+            </button>
           </div>
         </div>
       </header>
@@ -293,240 +352,69 @@ export default function PortalShell({ children }: { children: React.ReactNode })
 
       <PullToRefresh />
 
-      {/* Header desktop — mismo tono que el sidebar (estilo Konta) */}
-      <header className="rdc-app-chrome hidden lg:flex fixed top-0 left-64 right-0 z-30 h-14 items-center justify-between gap-4 px-8 bg-[var(--portal-surface)] border-b border-slate-200/70 text-slate-700">
-        <p className="text-sm font-medium text-slate-500 truncate min-w-0">{tituloPagina}</p>
-        <div className="flex items-center gap-2 shrink-0">
-          <PortalBuscador variante="barra" />
-          {cliente ? (
-            <NotificacionesBell
-              destinatario="cliente"
-              clienteId={cliente.id}
-              tamano="sm"
-              tituloModal="Notificaciones"
-            />
-          ) : null}
-          {(esCumplimiento || esHacienda || esHonorarios) && (
-            <PeriodoSelectorTopBar
-              modoFiscal={esCumplimiento || esHacienda}
-              acento="navy"
-            />
-          )}
-          <Link
-            href="/portal/perfil"
-            className="flex items-center pl-3 ml-1 border-l border-slate-200/80 dark:border-[var(--rdc-dark-line)]"
-            title={nombreParaSidebar}
-            aria-label="Perfil"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--portal-navy-soft)] text-[var(--portal-navy)] text-xs font-bold ring-1 ring-[var(--portal-navy-border)] overflow-hidden">
-              {avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                inicialSidebar
-              )}
-            </span>
-          </Link>
-        </div>
-      </header>
+      <PortalPerfilMenu
+        open={perfilAbierto}
+        onClose={() => {
+          setPerfilAbierto(false);
+          setPerfilDestino(null);
+          setPerfilCarpeta(null);
+          setEnfocarEstado(false);
+        }}
+        destinoInicial={perfilDestino}
+        enfocarEstado={enfocarEstado}
+        carpetaInicial={perfilCarpeta}
+        nombre={nombreParaSidebar}
+        email={cliente?.email ?? perfil?.email}
+        rfc={cliente?.rfc ?? perfil?.rfc}
+        avatarUrl={avatarUrl}
+        onLogout={onLogout}
+      />
 
-      {/* Sidebar escritorio — limpio, iconos con color al activo */}
-      <aside className="hidden lg:flex w-64 bg-[var(--portal-surface)] border-r border-slate-200/70 flex-col fixed h-full z-40">
-        <div className="px-4 pt-5 pb-3 border-b border-slate-200/60">
-          <Link
-            href={inicioHref}
-            className="flex items-center gap-2 min-w-0"
-            aria-label="RDC Portal · Ir al inicio"
-          >
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg shrink-0 bg-white ring-1 ring-slate-200 dark:bg-[#3a3a3c] dark:ring-transparent">
-              <Logo mark="r" variante="auto" alto={18} />
-            </span>
-            <span className="leading-tight min-w-0">
-              <span className="block text-sm font-bold text-slate-900 truncate">
-                RDC Contadores
-              </span>
-              <span className="block text-[10px] font-medium text-slate-500 truncate">
-                Portal del Cliente
-              </span>
-            </span>
-          </Link>
-          {cliente && portalMuestraEncargos(cliente) && (
-          <Link
-            href="/portal/encargos"
-            className="mt-3 flex w-full items-center justify-center gap-2 h-9 rounded-lg bg-white text-sm font-semibold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50 transition-colors"
-          >
-            <span className="text-base leading-none" aria-hidden>+</span>
-            Nueva solicitud
-          </Link>
-          )}
-        </div>
-
-        <nav
-          ref={navTrackRef}
-          className="relative flex-1 px-3 py-4 space-y-0.5 overflow-y-auto"
-        >
-          <span
-            aria-hidden
-            className={`portal-nav-pill-thumb pointer-events-none absolute z-0 rounded-lg bg-white ${
-              navThumbOn ? "opacity-100" : "opacity-0"
-            }`}
-            style={{
-              top: navThumb.top,
-              left: navThumb.left,
-              width: navThumb.width,
-              height: navThumb.height,
-            }}
-          />
-          {navItems.map((item) => {
-            const tieneHijos = Boolean(item.children?.length);
-            const activoHijo = item.children?.some((c) => pathname === c.href);
-            const activo = item.href
-              ? pathname === item.href || pathname.startsWith(`${item.href}/`)
-              : Boolean(activoHijo);
-            const badgeKey = item.href ?? "/portal/cumplimiento";
-            const badge = badges[badgeKey];
-            const parentEsCurrent =
-              Boolean(activoHijo) &&
-              !(miCuentaAbierto && item.children?.some((c) => pathname === c.href));
-
-            if (tieneHijos) {
-              return (
-                <div key={item.name} className="relative z-[1]">
-                  <button
-                    type="button"
-                    onClick={() => setMiCuentaAbierto((v) => !v)}
-                    aria-current={parentEsCurrent ? "page" : undefined}
-                    data-nav-current={parentEsCurrent ? "true" : undefined}
-                    className={`flex w-full items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
-                      activoHijo
-                        ? "text-[var(--portal-navy)]"
-                        : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
-                    }`}
-                  >
-                    <span className={activoHijo ? "text-[var(--portal-navy)]" : "text-slate-400"}>
-                      {item.icon}
-                    </span>
-                    <span className={`flex-1 text-sm ${activoHijo ? "font-bold" : "font-medium"}`}>
-                      {item.name}
-                    </span>
-                    <ChevronRightIcon abierto={miCuentaAbierto} />
-                  </button>
-                  {miCuentaAbierto && (
-                    <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 space-y-0.5">
-                      {item.children!.map((sub) => {
-                        const subActivo = pathname === sub.href;
-                        return (
-                          <Link
-                            key={sub.href}
-                            href={sub.href}
-                            aria-current={subActivo ? "page" : undefined}
-                            data-nav-current={subActivo ? "true" : undefined}
-                            className={`block px-3 py-2 rounded-lg text-sm transition-colors ${
-                              subActivo
-                                ? "font-bold text-[var(--portal-navy)]"
-                                : "font-medium text-slate-500 hover:text-slate-800 hover:bg-white/60"
-                            }`}
-                          >
-                            {sub.name}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {badge && activoHijo && (
-                    <div className="px-3 pt-1">
-                      <BadgeTabPopover
-                        titulo={item.name}
-                        count={badge.count}
-                        motivo={badge.motivo}
-                        cta={badge.cta}
-                        href="/portal/cumplimiento"
-                        acento="navy"
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            }
-
-            return (
-              <div key={item.href} className="relative z-[1]">
-                <Link
-                  href={item.href!}
-                  aria-current={activo ? "page" : undefined}
-                  data-nav-current={activo ? "true" : undefined}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-                    badge ? "pr-12" : ""
-                  } ${
-                    activo
-                      ? "text-[var(--portal-navy)]"
-                      : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
-                  }`}
-                >
-                  <span className={activo ? "text-[var(--portal-navy)]" : "text-slate-400"}>
-                    {item.icon}
-                  </span>
-                  <span className={`flex-1 text-sm ${activo ? "font-bold" : "font-medium"}`}>
-                    {item.name}
-                  </span>
-                </Link>
-                {badge && (
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <BadgeTabPopover
-                      titulo={item.name}
-                      count={badge.count}
-                      motivo={badge.motivo}
-                      cta={badge.cta}
-                      href={item.href!}
-                      acento="navy"
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          <div className="relative z-[1]">
-            <HaciendaNav variante="sidebar" />
-          </div>
-        </nav>
-
-        <div className="lg:hidden">
-          <PeriodoSelector modoFiscal={esCumplimiento || esHacienda} />
-        </div>
-
-        <div className="px-3 py-3 border-t border-slate-200/60 space-y-0.5">
-          <PortalEnlacesUtilidad />
-          <button
-            type="button"
-            onClick={onLogout}
-            className="w-full mt-1 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
-          >
-            Salir
-          </button>
-        </div>
-      </aside>
-
-      <main className="rdc-ptr-shift flex-1 w-full min-w-0 max-w-full overflow-x-hidden pt-14 lg:pt-14 lg:ml-64 lg:w-auto lg:max-w-[calc(100vw-16rem)] px-4 sm:px-6 lg:px-8 pb-[calc(105px+env(safe-area-inset-bottom))] lg:pb-8 min-h-dvh">
-        {/* Sub-navegación de Mi Cuenta (Cumplimiento / Situación fiscal) */}
+      <main
+        className={`rdc-ptr-shift flex-1 w-full min-w-0 max-w-full overflow-x-hidden bg-[#f5f5f9] px-4 sm:px-6 lg:px-8 pb-[calc(105px+env(safe-area-inset-bottom))] lg:pb-8 min-h-dvh ${
+          esInicio ? "pt-0" : "pt-14"
+        }`}
+      >
         {esMiCuenta && cliente && portalMuestraSituacionFiscal(cliente) && (
           <div className="max-w-2xl mx-auto pt-2 lg:pt-3">
             <MiCuentaTabs />
           </div>
         )}
         {esHacienda && (
-          <div className="pt-6 lg:pt-4 lg:hidden">
+          <div className="pt-6 lg:pt-4">
             <HaciendaNav variante="pills" />
           </div>
         )}
 
         {children}
-        <footer className="mt-12 pt-6 border-t border-slate-100 text-center">
-          <Link
-            href="/aviso-de-privacidad"
-            className="text-[13px] font-semibold text-slate-400 hover:text-[var(--portal-navy)]"
-          >
-            Aviso de privacidad
-          </Link>
+        <footer
+          className={
+            esInicio
+              ? "mt-8 text-center"
+              : "mt-12 border-t border-slate-100 bg-[#f5f5f9] pt-6 text-center"
+          }
+        >
+          {esInicio ? (
+            <button
+              type="button"
+              onClick={() => void invitarAmigos()}
+              className="text-[13px] font-semibold text-slate-400 hover:text-[var(--portal-navy)]"
+            >
+              <span className="block">
+                {invitacionCopiada ? "Liga copiada" : "Invitar amigos"}
+              </span>
+              <span className="mt-0.5 block text-[11px] font-medium">
+                Comparte rdcontadores.com
+              </span>
+            </button>
+          ) : (
+            <Link
+              href="/aviso-de-privacidad"
+              className="text-[13px] font-semibold text-slate-400 hover:text-[var(--portal-navy)]"
+            >
+              Aviso de privacidad
+            </Link>
+          )}
         </footer>
       </main>
 

@@ -16,9 +16,11 @@ import { CONTACTO_PUBLICO } from "@/lib/contacto-publico";
 import { portalPage } from "@/components/portal/portal-ui";
 import { usePortalPerfil } from "@/components/portal/PortalPerfilContext";
 import { usePortalAuth } from "@/context/PortalAuthContext";
+import { ESTADOS_MX, esClaveEstadoMx } from "@/lib/estados-mx";
 
 type PerfilDatos = {
   nombre?: string;
+  estado?: string;
   telefono?: string;
   notas?: string;
   avatarPath?: string;
@@ -82,6 +84,26 @@ export default function PortalPerfilPage() {
     void cargar();
   }, [cargar]);
 
+  // Anclas desde el menú Ajustes (#datos, #seguridad, …).
+  useEffect(() => {
+    if (loading || !datos) return;
+
+    const irAHash = () => {
+      const hash = window.location.hash.replace("#", "");
+      if (!hash) return;
+      window.setTimeout(() => {
+        document.getElementById(hash)?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 80);
+    };
+
+    irAHash();
+    window.addEventListener("hashchange", irAHash);
+    return () => window.removeEventListener("hashchange", irAHash);
+  }, [loading, datos]);
+
   const inicial =
     (form.nombre ?? datos?.razonSocial ?? datos?.email ?? "?")
       .trim()
@@ -89,6 +111,10 @@ export default function PortalPerfilPage() {
       .toUpperCase() || "?";
 
   async function guardarDatos() {
+    if (!esClaveEstadoMx(form.estado ?? "")) {
+      setMsgDatos({ tipo: "err", texto: "Elige tu estado" });
+      return;
+    }
     setGuardandoDatos(true);
     setMsgDatos(null);
     try {
@@ -219,7 +245,7 @@ export default function PortalPerfilPage() {
   if (loading) {
     return (
       <div className={portalPage}>
-        <PortalPageHeader eyebrow="Mi perfil" title="Cargando…" />
+        <PortalPageHeader eyebrow="Ajustes" title="Cargando…" />
       </div>
     );
   }
@@ -229,8 +255,8 @@ export default function PortalPerfilPage() {
   return (
     <div className={portalPage}>
       <PortalPageHeader
-        eyebrow="Mi perfil"
-        title={form.nombre || datos.razonSocial || "Mis datos"}
+        eyebrow="Ajustes"
+        title={form.nombre || datos.razonSocial || "Tu cuenta"}
         subtitle={
           <span>
             {datos.email}
@@ -244,7 +270,7 @@ export default function PortalPerfilPage() {
       />
 
       {/* Foto + datos personales */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div id="datos" className="scroll-mt-24 grid grid-cols-1 md:grid-cols-3 gap-4">
         <section className="md:col-span-1 bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-7 flex flex-col items-center">
           <p className="text-[13px] font-semibold text-slate-500 mb-4 self-start">
             Foto de perfil
@@ -347,6 +373,30 @@ export default function PortalPerfilPage() {
               onChange={(v) => setForm({ ...form, nombre: v })}
               placeholder="Ej. Juan Pérez"
             />
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
+                Estado donde vives <span className="text-[#c0392b]">*</span>
+              </label>
+              <select
+                value={form.estado ?? ""}
+                onChange={(e) => setForm({ ...form, estado: e.target.value })}
+                className={`w-full rounded-2xl bg-slate-50 px-5 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 ${
+                  form.estado ? "text-slate-700" : "border border-[#F28C28] text-slate-400"
+                }`}
+              >
+                <option value="">Selecciona tu estado</option>
+                {ESTADOS_MX.map((e) => (
+                  <option key={e.clave} value={e.clave}>
+                    {e.nombre}
+                  </option>
+                ))}
+              </select>
+              {!form.estado ? (
+                <p className="mt-1.5 ml-1 text-[11px] font-semibold text-[#F28C28]">
+                  Falta este dato
+                </p>
+              ) : null}
+            </div>
             <Campo
               label="Teléfono"
               value={form.telefono ?? ""}
@@ -370,7 +420,11 @@ export default function PortalPerfilPage() {
           {msgDatos ? (
             <p
               className={`text-xs font-bold mt-4 ${
-                msgDatos.tipo === "ok" ? "text-emerald-700" : "text-rose-700"
+                msgDatos.texto === "Elige tu estado"
+                  ? "text-[#c0392b]"
+                  : msgDatos.tipo === "ok"
+                    ? "text-emerald-700"
+                    : "text-rose-700"
               }`}
             >
               {msgDatos.texto}
@@ -389,155 +443,164 @@ export default function PortalPerfilPage() {
         </PortalSection>
       </div>
 
-      <PortalSection
-        title="Apariencia"
-        headerExtra={
-          <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
-            Tema del portal
-          </span>
-        }
-      >
-        <ThemeToggle />
-        <p className="text-[11px] font-bold text-slate-400 mt-3 leading-relaxed">
-          "Automático" sigue el modo claro u oscuro de tu teléfono. Tu elección
-          solo afecta este portal.
-        </p>
-      </PortalSection>
-
-      <PortalSection title="Notificaciones push">
-        <PushToggle />
-      </PortalSection>
-
-      <PortalSection
-        title="Tu contador"
-        headerExtra={
-          <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
-            Contacto directo y asesoría
-          </span>
-        }
-      >
-        <PortalContadorAsignadoCard variant="full" />
-      </PortalSection>
-
-      <PortalSection
-        title="Agendar asesoría"
-        headerExtra={
-          <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
-            Incluida en tu servicio
-          </span>
-        }
-      >
-        <p className="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
-          Si prefieres una videollamada, elige el horario que te convenga. Tu
-          contador te atenderá en la cita.
-        </p>
-        <a
-          href={CONTACTO_PUBLICO.calendly.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 text-[10px] font-black uppercase tracking-widest transition-colors"
+      <div id="apariencia" className="scroll-mt-24">
+        <PortalSection
+          title="Apariencia"
+          headerExtra={
+            <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
+              Tema del portal
+            </span>
+          }
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <line x1="16" y1="2" x2="16" y2="6" />
-            <line x1="8" y1="2" x2="8" y2="6" />
-            <line x1="3" y1="10" x2="21" y2="10" />
-          </svg>
-          Agendar en Calendly
-        </a>
-      </PortalSection>
-
-      <PortalSection
-        title="Guía del portal"
-        headerExtra={
-          <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
-            Cómo instalarlo y activar avisos
-          </span>
-        }
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <p className="text-xs font-bold text-slate-500 leading-relaxed">
-            ¿Primera vez por aquí o quieres recordar cómo funciona? Vuelve a ver
-            el recorrido de bienvenida con los pasos para instalar el portal como
-            app y activar tus notificaciones.
+          <ThemeToggle />
+          <p className="text-[11px] font-bold text-slate-400 mt-3 leading-relaxed">
+            &quot;Automático&quot; sigue el modo claro u oscuro de tu teléfono. Tu
+            elección solo afecta este portal.
           </p>
-          <button
-            type="button"
-            onClick={() =>
-              window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_ONBOARDING))
-            }
-            className="shrink-0 px-5 py-2.5 rounded-xl bg-[var(--portal-navy)] text-white text-[10px] font-black uppercase tracking-widest hover:bg-[var(--portal-navy-hover)] transition-colors"
-          >
-            Ver guía de bienvenida
-          </button>
-        </div>
-      </PortalSection>
+        </PortalSection>
+      </div>
 
-      <PortalSection title="Seguridad · cambiar contraseña">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
-              Contraseña actual
-            </label>
-            <PasswordInput
-              value={actual}
-              onChange={setActual}
-              placeholder="••••••••"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
-              Nueva contraseña
-            </label>
-            <PasswordInput
-              value={nueva}
-              onChange={setNueva}
-              placeholder="Mínimo 6 caracteres"
-              invalid={nueva.length > 0 && nueva.length < 6}
-            />
-          </div>
-          <div>
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
-              Confirmar nueva
-            </label>
-            <PasswordInput
-              value={confirmar}
-              onChange={setConfirmar}
-              placeholder="Repite la nueva"
-              invalid={confirmar.length > 0 && confirmar !== nueva}
-            />
-          </div>
-        </div>
-        {msgPwd ? (
-          <p
-            className={`text-xs font-bold mt-3 ${
-              msgPwd.tipo === "ok" ? "text-emerald-700" : "text-rose-700"
-            }`}
-          >
-            {msgPwd.texto}
+      <div id="notificaciones" className="scroll-mt-24">
+        <PortalSection title="Notificaciones push">
+          <PushToggle />
+        </PortalSection>
+      </div>
+
+      <div id="contador" className="scroll-mt-24 space-y-4">
+        <PortalSection
+          title="Tu contador"
+          headerExtra={
+            <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
+              Contacto directo y asesoría
+            </span>
+          }
+        >
+          <PortalContadorAsignadoCard variant="full" />
+        </PortalSection>
+
+        <PortalSection
+          title="Agendar asesoría"
+          headerExtra={
+            <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
+              Incluida en tu servicio
+            </span>
+          }
+        >
+          <p className="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
+            Si prefieres una videollamada, elige el horario que te convenga. Tu
+            contador te atenderá en la cita.
           </p>
-        ) : null}
-        <div className="flex justify-end mt-4">
-          <button
-            type="button"
-            onClick={() => void guardarPassword()}
-            disabled={
-              guardandoPwd ||
-              !actual ||
-              !nueva ||
-              !confirmar ||
-              nueva.length < 6 ||
-              nueva !== confirmar
-            }
-            className="px-5 py-2.5 rounded-xl bg-[var(--portal-navy)] text-white text-[10px] font-black uppercase tracking-widest hover:bg-[var(--portal-navy-hover)] disabled:opacity-50"
+          <a
+            href={CONTACTO_PUBLICO.calendly.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 text-[10px] font-black uppercase tracking-widest transition-colors"
           >
-            {guardandoPwd ? "Cambiando…" : "Actualizar contraseña"}
-          </button>
-        </div>
-      </PortalSection>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            Agendar en Calendly
+          </a>
+        </PortalSection>
+      </div>
 
-      {/* Estado de atención + cerrar sesión (en escritorio viven en el sidebar) */}
-      <div className="lg:hidden space-y-4">
+      <div id="guia" className="scroll-mt-24">
+        <PortalSection
+          title="Guía del portal"
+          headerExtra={
+            <span className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
+              Cómo instalarlo y activar avisos
+            </span>
+          }
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p className="text-xs font-bold text-slate-500 leading-relaxed">
+              ¿Primera vez por aquí o quieres recordar cómo funciona? Vuelve a ver
+              el recorrido de bienvenida con los pasos para instalar el portal como
+              app y activar tus notificaciones.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_ONBOARDING))
+              }
+              className="shrink-0 px-5 py-2.5 rounded-xl bg-[var(--portal-navy)] text-white text-[10px] font-black uppercase tracking-widest hover:bg-[var(--portal-navy-hover)] transition-colors"
+            >
+              Ver guía de bienvenida
+            </button>
+          </div>
+        </PortalSection>
+      </div>
+
+      <div id="seguridad" className="scroll-mt-24">
+        <PortalSection title="Seguridad · cambiar contraseña">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
+                Contraseña actual
+              </label>
+              <PasswordInput
+                value={actual}
+                onChange={setActual}
+                placeholder="••••••••"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
+                Nueva contraseña
+              </label>
+              <PasswordInput
+                value={nueva}
+                onChange={setNueva}
+                placeholder="Mínimo 6 caracteres"
+                invalid={nueva.length > 0 && nueva.length < 6}
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
+                Confirmar nueva
+              </label>
+              <PasswordInput
+                value={confirmar}
+                onChange={setConfirmar}
+                placeholder="Repite la nueva"
+                invalid={confirmar.length > 0 && confirmar !== nueva}
+              />
+            </div>
+          </div>
+          {msgPwd ? (
+            <p
+              className={`text-xs font-bold mt-3 ${
+                msgPwd.tipo === "ok" ? "text-emerald-700" : "text-rose-700"
+              }`}
+            >
+              {msgPwd.texto}
+            </p>
+          ) : null}
+          <div className="flex justify-end mt-4">
+            <button
+              type="button"
+              onClick={() => void guardarPassword()}
+              disabled={
+                guardandoPwd ||
+                !actual ||
+                !nueva ||
+                !confirmar ||
+                nueva.length < 6 ||
+                nueva !== confirmar
+              }
+              className="px-5 py-2.5 rounded-xl bg-[var(--portal-navy)] text-white text-[10px] font-black uppercase tracking-widest hover:bg-[var(--portal-navy-hover)] disabled:opacity-50"
+            >
+              {guardandoPwd ? "Cambiando…" : "Actualizar contraseña"}
+            </button>
+          </div>
+        </PortalSection>
+      </div>
+
+      <div className="space-y-4">
         <PortalEstadoAtencion />
         <button
           type="button"

@@ -30,7 +30,7 @@ export default async function RootLayout({
   const themeScript = themeInitScriptForPath(pathname);
 
   return (
-    <html lang="es-MX" className={fontVariables}>
+    <html lang="es-MX" className={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

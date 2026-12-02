@@ -2,6 +2,7 @@ import type {
   ChangeEvent,
   InputHTMLAttributes,
   ReactNode,
+  Ref,
   TextareaHTMLAttributes,
 } from "react";
 import { MessageSquare, Paperclip, Type, User } from "lucide-react";
@@ -121,6 +122,8 @@ function CampoShell({
   id,
   name,
   multiline = false,
+  requerido = false,
+  alerta = false,
   children,
 }: {
   label?: string;
@@ -132,10 +135,15 @@ function CampoShell({
   id?: string;
   name?: string;
   multiline?: boolean;
+  requerido?: boolean;
+  alerta?: boolean;
   children: ReactNode;
 }) {
   const t = TONO[tono];
   const inputId = id ?? name;
+  const borde = alerta
+    ? "border-[#F28C28] focus-within:border-[#F28C28] focus-within:ring-[#F28C28]/25"
+    : t.wrap;
   const iconPos = multiline
     ? "absolute left-3 top-3"
     : "absolute left-3 top-1/2 -translate-y-1/2";
@@ -148,10 +156,16 @@ function CampoShell({
           className={`block text-[13px] font-semibold mb-1.5 ${t.label}`}
         >
           {label}
+          {requerido ? (
+            <span className="text-[#c0392b]" aria-hidden>
+              {" "}
+              *
+            </span>
+          ) : null}
         </label>
       ) : null}
       <div
-        className={`relative rounded-xl border bg-white focus-within:ring-2 ${t.wrap}`}
+        className={`relative rounded-xl border bg-white focus-within:ring-2 ${borde}`}
       >
         <span
           className={`pointer-events-none ${iconPos} ${t.icon}`}
@@ -167,6 +181,75 @@ function CampoShell({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Selector nativo con el mismo cascarón que el resto de los campos. */
+export function PortalCampoSelect({
+  label,
+  icono,
+  tono = "default",
+  hint,
+  size = "md",
+  className = "",
+  id,
+  name,
+  value,
+  onChange,
+  requerido = false,
+  alerta = false,
+  selectRef,
+  children,
+}: BaseProps & {
+  name?: string;
+  value: string;
+  onChange: (value: string) => void;
+  requerido?: boolean;
+  alerta?: boolean;
+  selectRef?: Ref<HTMLSelectElement>;
+  children: ReactNode;
+}) {
+  const inputPy = size === "sm" ? "py-2" : "py-3";
+  const inputText = size === "sm" ? "text-xs font-medium" : "text-sm font-semibold";
+  const t = TONO[tono];
+  const vacio = value === "";
+
+  return (
+    <CampoShell
+      label={label}
+      icono={icono}
+      tono={tono}
+      hint={hint}
+      size={size}
+      className={className}
+      id={id}
+      name={name}
+      requerido={requerido}
+      alerta={alerta}
+    >
+      <select
+        ref={selectRef}
+        id={id ?? name}
+        name={name}
+        required={requerido}
+        aria-invalid={alerta || undefined}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`w-full appearance-none border-0 bg-transparent pl-10 pr-9 ${inputPy} ${inputText} outline-none ${
+          vacio ? "text-slate-400" : t.input
+        }`}
+      >
+        {children}
+      </select>
+      <span
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+        aria-hidden
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </span>
+    </CampoShell>
   );
 }
 

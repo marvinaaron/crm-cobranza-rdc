@@ -3,6 +3,8 @@ import type { Periodo } from "@/lib/clientes";
 export type ActividadPortal = {
   lastSignInAt?: string;
   lastPortalAt?: string;
+  /** Clave de ESTADOS_MX guardada por el cliente en su perfil. */
+  estadoResidencia?: string;
 };
 
 export type EstadoCandadoPortal = "sin_acceso" | "abrio_mes" | "sin_abrir";

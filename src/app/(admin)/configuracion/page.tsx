@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   descargarRespaldoJson,
   estadoDesdeRespaldo,
@@ -15,6 +15,7 @@ import { useClientes } from "@/context/ClientesContext";
 import { useConfirm, useNotify } from "@/components/ConfirmProvider";
 import { RETENCION_PDF_CUMPLIMIENTO_MESES, RETENCION_FACTURAS_HONORARIOS_MESES } from "@/lib/mantenimiento";
 import EquipoPanel from "@/components/admin/EquipoPanel";
+import AdminSeguridadCuenta from "@/components/admin/AdminSeguridadCuenta";
 import AdminPageHeading from "@/components/admin/AdminPageHeading";
 
 type BackupInfo = {
@@ -70,10 +71,22 @@ function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(2)} MB`;
 }
 
-type Tab = "datos" | "equipo";
+type Tab = "datos" | "equipo" | "seguridad";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "equipo", label: "Equipo" },
+  { id: "seguridad", label: "Seguridad" },
+  { id: "datos", label: "Datos y respaldo" },
+];
+
+function tabDesdeQuery(raw: string | null): Tab {
+  if (raw === "seguridad" || raw === "datos" || raw === "equipo") return raw;
+  return "equipo";
+}
 
 export default function ConfiguracionPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const confirm = useConfirm();
   const notify = useNotify();
   const {
@@ -93,7 +106,20 @@ export default function ConfiguracionPage() {
     preciosRegimen,
     recargarDesdeNube,
   } = useClientes();
-  const [tab, setTab] = useState<Tab>("equipo");
+  const [tab, setTab] = useState<Tab>(() =>
+    tabDesdeQuery(searchParams?.get("tab") ?? null)
+  );
+
+  useEffect(() => {
+    const fromUrl = tabDesdeQuery(searchParams?.get("tab") ?? null);
+    setTab(fromUrl);
+  }, [searchParams]);
+
+  const elegirTab = (id: Tab) => {
+    setTab(id);
+    const qs = id === "equipo" ? "/configuracion" : `/configuracion?tab=${id}`;
+    router.replace(qs, { scroll: false });
+  };
   const [confirmacion, setConfirmacion] = useState("");
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(
     null
@@ -338,26 +364,29 @@ export default function ConfiguracionPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-8">
       <AdminPageHeading
-        titulo={tab === "equipo" ? "Equipo y permisos" : "Datos y respaldo"}
+        titulo={
+          tab === "equipo"
+            ? "Equipo y permisos"
+            : tab === "seguridad"
+              ? "Seguridad de la cuenta"
+              : "Datos y respaldo"
+        }
         subtitulo={
           tab === "equipo"
             ? "Administradores del despacho y qué módulos puede usar cada uno."
-            : "Los datos se guardan en la nube y se sincronizan entre dispositivos."
+            : tab === "seguridad"
+              ? "Correo de acceso y contraseña del administrador."
+              : "Los datos se guardan en la nube y se sincronizan entre dispositivos."
         }
       />
 
-      <div className="flex gap-1 border-b border-slate-200">
-        {(
-          [
-            { id: "equipo", label: "Equipo" },
-            { id: "datos", label: "Datos y respaldo" },
-          ] as const
-        ).map((t) => (
+      <div className="flex gap-1 border-b border-slate-200 overflow-x-auto">
+        {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
-            onClick={() => setTab(t.id)}
-            className={`px-4 py-2.5 text-[11px] font-black uppercase tracking-widest border-b-2 transition-colors ${
+            onClick={() => elegirTab(t.id)}
+            className={`px-4 py-2.5 text-[11px] font-black uppercase tracking-widest border-b-2 transition-colors whitespace-nowrap ${
               tab === t.id
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-400 hover:text-slate-700"
@@ -369,6 +398,8 @@ export default function ConfiguracionPage() {
       </div>
 
       {tab === "equipo" ? <EquipoPanel /> : null}
+
+      {tab === "seguridad" ? <AdminSeguridadCuenta /> : null}
 
       {tab === "datos" ? (
       <>

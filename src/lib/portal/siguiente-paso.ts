@@ -15,6 +15,8 @@ export type AccionPortal = {
   /** Si es true, el CTA principal abre WhatsApp al contador. */
   contactarContador?: boolean;
   urgente: boolean;
+  /** Fecha límite propia de ESTE pendiente (ISO o YYYY-MM-DD). */
+  vence?: string | Date | null;
 };
 
 const PRIORIDAD_CLAVES = [

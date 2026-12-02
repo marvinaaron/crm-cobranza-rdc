@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { esClaveEstadoMx } from "@/lib/estados-mx";
 
 /**
  * Funciones server-side para administrar usuarios de Supabase Auth que
@@ -62,6 +63,7 @@ export async function buscarAuthUserPorClienteId(
 export type ActividadPortalCliente = {
   lastSignInAt?: string;
   lastPortalAt?: string;
+  estadoResidencia?: string;
 };
 
 /** Un listUsers para pintar el candado de Mis clientes (acceso + última visita). */
@@ -87,9 +89,11 @@ export async function listarActividadPortalPorCliente(): Promise<
         typeof meta.lastPortalAt === "string" && meta.lastPortalAt.trim()
           ? meta.lastPortalAt.trim()
           : undefined;
+      const estadoRaw = typeof meta.estado === "string" ? meta.estado.trim() : "";
       out[clienteId] = {
         lastSignInAt: u.last_sign_in_at ?? undefined,
         lastPortalAt,
+        estadoResidencia: esClaveEstadoMx(estadoRaw) ? estadoRaw : undefined,
       };
     }
     if (data.users.length < 200) break;

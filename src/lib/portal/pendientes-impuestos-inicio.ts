@@ -210,6 +210,7 @@ export function bannerImpuestosPendientesInicio(opts: {
     ctaSecundario: "Ver declaraciones",
     hrefSecundario: "/portal/cumplimiento",
     urgente,
+    vence: limiteSat,
   };
 }
 
@@ -264,6 +265,7 @@ export function avisoMesesAnterioresPendientesInicio(opts: {
       cta: "Ir a pagar",
       href: hrefDeclaraciones(solo.periodo, "pago-extemporaneo"),
       urgente: true,
+      vence: solo.fechaLimite ?? null,
     };
   }
 
@@ -277,6 +279,7 @@ export function avisoMesesAnterioresPendientesInicio(opts: {
       cta: "Ver mes anterior",
       href: hrefDeclaraciones(solo.periodo, "previo-validacion"),
       urgente: false,
+      vence: null,
     };
   }
 
@@ -294,6 +297,7 @@ export function avisoMesesAnterioresPendientesInicio(opts: {
       cta: "Ver y pagar",
       href: hrefDeclaraciones(solo.periodo),
       urgente,
+      vence: solo.fechaLimite ?? null,
     };
   }
 
@@ -302,13 +306,15 @@ export function avisoMesesAnterioresPendientesInicio(opts: {
       ? `${labels[0]} y ${labels[1]}`
       : `${labels.slice(0, -1).join(", ")} y ${labels[labels.length - 1]}`;
 
+  const masAtrasado = pendientes[pendientes.length - 1];
   return {
     clave: "meses_anteriores",
     etiqueta: "Meses anteriores",
     titulo: `Tienes ${pendientes.length} meses anteriores pendientes`,
     detalle: `${listado} siguen sin cerrar. Empieza por el más atrasado.`,
     cta: "Ver el mes atrasado",
-    href: hrefDeclaraciones(pendientes[pendientes.length - 1].periodo),
+    href: hrefDeclaraciones(masAtrasado.periodo),
     urgente: true,
+    vence: masAtrasado.fechaLimite ?? null,
   };
 }

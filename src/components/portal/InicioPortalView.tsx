@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import PortalInicioHeroPendientes, {
+  type SlideHeroPendiente,
+} from "@/components/portal/PortalInicioHeroPendientes";
 import {
   type Cliente,
   type Periodo,
@@ -10,6 +13,8 @@ import {
   estaPagado,
   getDeudaNetaHonorarios,
 } from "@/lib/clientes";
+import { isHolidaySeason } from "@/lib/portal/holiday-season";
+import Snowfall from "@/components/portal/Snowfall";
 import {
   getCumplimientoPeriodo,
   getFlujoCumplimiento,
@@ -25,19 +30,24 @@ import { getFechaLimiteDate } from "@/lib/correo";
 import { useClientes } from "@/context/ClientesContext";
 import { usePortalPerfil } from "@/components/portal/PortalPerfilContext";
 import { useMarcarPrevioVistoAlVerBanner } from "@/hooks/useMarcarPrevioVistoAlVerBanner";
-import PortalInicioPendiente from "@/components/portal/PortalInicioPendiente";
 import PortalPlazosAnillos, {
+  diasHastaFecha,
   tonoEfirma,
   type AnilloPlazo,
 } from "@/components/portal/PortalPlazosAnillos";
-import PortalInicioHonorarios from "@/components/portal/PortalInicioHonorarios";
+import PortalInicioPagosCards from "@/components/portal/PortalInicioPagosCards";
+import PortalInicioCertificados from "@/components/portal/PortalInicioCertificados";
+import PortalInicioContadorCard from "@/components/portal/PortalInicioContadorCard";
 import PortalCarpetaInicio from "@/components/portal/PortalCarpetaInicio";
 import PortalInicioCalendario from "@/components/portal/PortalInicioCalendario";
+import PortalPendientesSheet, {
+  construirTarjetasPendientes,
+  ordenarPorUrgencia,
+} from "@/components/portal/PortalPendientesSheet";
 import { usePortalContadorAsignado } from "@/components/portal/usePortalContadorAsignado";
 import { waLinkPortal } from "@/lib/portal/whatsapp";
 import {
   firmaAvisoInicio,
-  guardarAvisoInicioOculto,
   leerAvisosInicioOcultos,
   ordenarPendientesInicio,
   type AccionPortal,
@@ -47,7 +57,6 @@ import {
   bannerImpuestosPendientesInicio,
   impuestosListosPorPagar,
 } from "@/lib/portal/pendientes-impuestos-inicio";
-import PortalAvisoImpuestosListos from "@/components/portal/PortalAvisoImpuestosListos";
 import { hrefDeclaraciones } from "@/lib/portal/href-declaraciones";
 import { categoriasHabilitadasCliente } from "@/lib/config-cumplimiento-cliente";
 import {
@@ -64,22 +73,25 @@ import { portalInicioPage } from "@/components/portal/portal-ui";
 
 type Props = { cliente: Cliente };
 
-function fmtDiaMes(d: Date): string {
-  return `${d.getDate()} de ${MESES_NOM[d.getMonth()].toLowerCase()}`;
-}
-
-function fechaAMesCalendario(iso: string): { mes: number; anio: number } | undefined {
-  const d = parseFechaLimite(iso);
-  if (!d) return undefined;
-  return { mes: d.getMonth(), anio: d.getFullYear() };
-}
+const DIAS_SEM = [
+  "Domingo",
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+];
 
 export default function InicioPortalView({ cliente }: Props) {
-  const { cumplimiento } = useClientes();
+  const { cumplimiento: listaCumplimiento } = useClientes();
   const { perfil } = usePortalPerfil();
   const { contador } = usePortalContadorAsignado();
   const hoy = useMemo(() => new Date(), []);
   const [anilloEfirma, setAnilloEfirma] = useState<AnilloPlazo | null>(null);
+  const [heroReady, setHeroReady] = useState(false);
+  const [sheetPendientes, setSheetPendientes] = useState(false);
+  const [detalleId, setDetalleId] = useState<string | null>(null);
   const periodoHoy: Periodo = useMemo(() => getPeriodoHoy(), []);
   const periodoFiscal: Periodo = useMemo(
     () => getPeriodoFiscalVigente(hoy),
@@ -91,8 +103,8 @@ export default function InicioPortalView({ cliente }: Props) {
   );
 
   const registroFiscal = useMemo(
-    () => getCumplimientoPeriodo(cumplimiento, cliente.id, periodoFiscal),
-    [cumplimiento, cliente.id, periodoFiscal]
+    () => getCumplimientoPeriodo(listaCumplimiento, cliente.id, periodoFiscal),
+    [listaCumplimiento, cliente.id, periodoFiscal]
   );
   const flujo = useMemo(
     () => getFlujoCumplimiento(registroFiscal),
@@ -116,11 +128,11 @@ export default function InicioPortalView({ cliente }: Props) {
   const impuestosListos = useMemo(
     () =>
       impuestosListosPorPagar({
-        lista: cumplimiento,
+        lista: listaCumplimiento,
         clienteId: cliente.id,
         periodoFiscal,
       }),
-    [cumplimiento, cliente.id, periodoFiscal]
+    [listaCumplimiento, cliente.id, periodoFiscal]
   );
 
   const accionesAviso = useMemo<AccionPortal[]>(() => {
@@ -139,7 +151,7 @@ export default function InicioPortalView({ cliente }: Props) {
         etiqueta: "Honorarios",
         titulo: vencido
           ? "Tu pago a RDC está atrasado"
-          : "Tienes saldo pendiente con nosotros",
+          : "Honorarios del despacho",
         monto: deudaNeta,
         detalle: vencido
           ? "El plazo de este mes ya pasó. Puedes pagarlo aquí en segundos."
@@ -149,6 +161,7 @@ export default function InicioPortalView({ cliente }: Props) {
         ctaSecundario: "Ya pagué · Subir foto",
         hrefSecundario: "/portal/honorarios#comprobante",
         urgente: vencido,
+        vence: fechaLimiteDate,
       });
     }
     if (flujo === "preliminar" && !sinPagoImpuestos) {
@@ -180,7 +193,7 @@ export default function InicioPortalView({ cliente }: Props) {
     }
 
     const mesesAnteriores = avisoMesesAnterioresPendientesInicio({
-      lista: cumplimiento,
+      lista: listaCumplimiento,
       clienteId: cliente.id,
       periodoFiscal,
       categorias: cats,
@@ -195,7 +208,7 @@ export default function InicioPortalView({ cliente }: Props) {
     cliente.rfc,
     cliente.id,
     cliente,
-    cumplimiento,
+    listaCumplimiento,
     periodoFiscal,
     hoy,
     cats,
@@ -214,6 +227,11 @@ export default function InicioPortalView({ cliente }: Props) {
     setFirmasOcultas(leerAvisosInicioOcultos(cliente.id));
   }, [cliente.id]);
 
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setHeroReady(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
   const avisosVisibles = useMemo(
     () =>
       avisosOrdenados.filter(
@@ -221,10 +239,6 @@ export default function InicioPortalView({ cliente }: Props) {
       ),
     [avisosOrdenados, firmasOcultas]
   );
-
-  const cerrarAviso = (firma: string) => {
-    setFirmasOcultas(guardarAvisoInicioOculto(cliente.id, firma));
-  };
 
   const vencimientoSat = useMemo(
     () =>
@@ -268,13 +282,8 @@ export default function InicioPortalView({ cliente }: Props) {
       id: "declaracion",
       label: "Declaración",
       fecha: fechaPresentacion,
-      hecho: false,
+      hecho: declaracionHecha || pagoSatHecho,
       href: hrefDeclaraciones(periodoFiscal),
-      tonoFijo: pagoSatHecho
-        ? "gris"
-        : !declaracionHecha
-          ? "rojo"
-          : undefined,
     });
     plazos.push({
       id: "pago-sat",
@@ -303,32 +312,40 @@ export default function InicioPortalView({ cliente }: Props) {
     let vivo = true;
     void fetch("/api/portal/efirma-estado")
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { tieneEfirma?: boolean; diasRestantes?: number; vigenciaFin?: string } | null) => {
-        if (!vivo || !data?.tieneEfirma) return;
-        const dias = Number(data.diasRestantes);
-        if (!Number.isFinite(dias) || dias > 30 || dias < -7) return;
-        const fin = data.vigenciaFin ? new Date(data.vigenciaFin) : null;
-        if (!fin || Number.isNaN(fin.getTime())) return;
-        setAnilloEfirma({
-          id: "efirma",
-          label: "e.firma",
-          fecha: fin,
-          hecho: false,
-          href: waLinkPortal(
-            contador?.telefono,
-            "Mi e.firma vence pronto, me ayudas a renovarla?"
-          ),
-          externo: true,
-          ventana: 30,
-          tonoFijo: tonoEfirma(dias),
-          pie:
-            dias < 0
-              ? "Vencida"
-              : dias === 0
-                ? "Hoy"
-                : `${dias} día${dias === 1 ? "" : "s"}`,
-        });
-      })
+      .then(
+        (
+          data: {
+            tieneEfirma?: boolean;
+            diasRestantes?: number;
+            vigenciaFin?: string;
+          } | null
+        ) => {
+          if (!vivo || !data?.tieneEfirma) return;
+          const dias = Number(data.diasRestantes);
+          if (!Number.isFinite(dias) || dias > 30 || dias < -7) return;
+          const fin = data.vigenciaFin ? new Date(data.vigenciaFin) : null;
+          if (!fin || Number.isNaN(fin.getTime())) return;
+          setAnilloEfirma({
+            id: "efirma",
+            label: "e.firma",
+            fecha: fin,
+            hecho: false,
+            href: waLinkPortal(
+              contador?.telefono,
+              "Mi e.firma vence pronto, me ayudas a renovarla?"
+            ),
+            externo: true,
+            ventana: 30,
+            tonoFijo: tonoEfirma(dias),
+            pie:
+              dias < 0
+                ? "Vencida"
+                : dias === 0
+                  ? "Hoy"
+                  : `${dias} día${dias === 1 ? "" : "s"}`,
+          });
+        }
+      )
       .catch(() => {});
     return () => {
       vivo = false;
@@ -369,74 +386,341 @@ export default function InicioPortalView({ cliente }: Props) {
 
   const saludoHora = useMemo(() => {
     const h = hoy.getHours();
-    if (h >= 5 && h < 12) return { texto: "Buenos días", emoji: "☀️" };
-    if (h >= 12 && h < 19) return { texto: "Buenas tardes", emoji: "🌤️" };
-    return { texto: "Buenas noches", emoji: "💤" };
+    if (h >= 5 && h < 12) return { texto: "Buenos días" };
+    if (h >= 12 && h < 19) return { texto: "Buenas tardes" };
+    return { texto: "Buenas noches" };
   }, [hoy]);
 
+  const satMonto = impuestosListos?.monto ?? 0;
+  const fechaSat =
+    (impuestosListos?.fechaLimite
+      ? parseFechaLimite(impuestosListos.fechaLimite)
+      : null) ?? vencimientoSat;
+
+  const tarjetasPendientes = useMemo(() => {
+    const raw = construirTarjetasPendientes(avisosVisibles, impuestosListos, {
+      honorarios: fechaLimiteDate,
+    });
+    return ordenarPorUrgencia(raw, hoy);
+  }, [avisosVisibles, impuestosListos, fechaLimiteDate, hoy]);
+
+  const slidesHero = useMemo<SlideHeroPendiente[]>(() => {
+    const ordenados = [...tarjetasPendientes].sort((a, b) => {
+      const da = a.vence ? diasHastaFecha(a.vence, hoy) : Number.POSITIVE_INFINITY;
+      const db = b.vence ? diasHastaFecha(b.vence, hoy) : Number.POSITIVE_INFINITY;
+      const va = a.urgente || da < 0;
+      const vb = b.urgente || db < 0;
+      if (va !== vb) return va ? -1 : 1;
+      return da - db;
+    });
+    return ordenados.map((top) => {
+      const dias = top.vence ? diasHastaFecha(top.vence, hoy) : null;
+      const estado =
+        dias != null && dias < 0
+          ? `Venció hace ${Math.abs(dias)} día${Math.abs(dias) === 1 ? "" : "s"}`
+          : dias != null
+            ? `Vence en ${dias} día${dias === 1 ? "" : "s"}`
+            : top.urgente
+              ? "Vencido"
+              : "Pendiente";
+      return {
+        id: top.id,
+        titulo: top.titulo,
+        estado,
+        monto: top.monto ?? null,
+        cta: top.monto != null && top.monto > 0 ? "Pagar" : "Ver",
+      };
+    });
+  }, [tarjetasPendientes, hoy]);
+
+  const nPendientes = tarjetasPendientes.length;
+
+  const contextoHero = useMemo(() => {
+    const decl = anillos.find((a) => a.id === "declaracion" && !a.hecho);
+    if (decl) {
+      const d = diasHastaFecha(decl.fecha, hoy);
+      if (d >= 0) {
+        return `Faltan ${d} día${d === 1 ? "" : "s"} para tu declaración`;
+      }
+      return "Tu declaración ya venció";
+    }
+    const prox = anillos
+      .filter((a) => a.id !== "efirma" && !a.hecho)
+      .map((a) => ({ a, dias: diasHastaFecha(a.fecha, hoy) }))
+      .sort((x, y) => x.dias - y.dias)[0];
+    if (prox && prox.dias >= 0) {
+      return `Próximo vencimiento en ${prox.dias} día${
+        prox.dias === 1 ? "" : "s"
+      }`;
+    }
+    return nPendientes > 0
+      ? `Tienes ${nPendientes} pendiente${nPendientes === 1 ? "" : "s"}`
+      : "Estás al corriente";
+  }, [anillos, hoy, nPendientes]);
+
+  const abrirLista = () => {
+    setDetalleId(null);
+    setSheetPendientes(true);
+  };
+  const abrirDetalle = (id: string) => {
+    setDetalleId(id);
+    setSheetPendientes(true);
+  };
+  const cerrarSheet = () => {
+    setSheetPendientes(false);
+    setDetalleId(null);
+  };
+
+  const mesCorto = MESES_NOM[hoy.getMonth()].slice(0, 3).toUpperCase();
+  const navidad = isHolidaySeason(hoy);
+
   return (
-    <div className={`${portalInicioPage} portal-reveal`}>
-      <header className="px-1">
-        <h1 className="text-[28px] sm:text-[34px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
-          {saludoHora.texto}, {nombreSaludo} {saludoHora.emoji}
-        </h1>
-        <p className="mt-1 text-[15px] text-slate-500 inline-flex items-center gap-1.5">
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+    <div className={`${portalInicioPage} portal-reveal !pt-0 !px-0 !pb-0`}>
+      <section
+        className="relative overflow-hidden text-white -mx-4 sm:-mx-6 lg:-mx-8"
+        style={{
+          borderRadius: "0 0 28px 28px",
+          backgroundColor: "#1a164d",
+          backgroundImage:
+            "linear-gradient(180deg, #1a164d 0%, #1a164d 55%, #2a1f6e 85%, #3b2a8a 100%)",
+        }}
+      >
+        {/* back/mid z-0 · ilustración z-1 · frente z-2 · texto/card z-3 */}
+        {navidad ? <Snowfall /> : null}
+
+        {navidad ? (
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-7"
             aria-hidden
           >
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <path d="M16 2v4" />
-            <path d="M8 2v4" />
-            <path d="M3 10h18" />
-          </svg>
-          {fmtDiaMes(hoy)}
-        </p>
-      </header>
+            <svg
+              className="absolute inset-x-0 bottom-0 h-7 w-full"
+              viewBox="0 0 400 28"
+              preserveAspectRatio="none"
+            >
+              <path
+                d="M0 18 C40 10 70 22 100 16 C130 10 160 22 200 14 C240 6 270 20 300 15 C330 10 360 20 400 12 L400 28 L0 28 Z"
+                fill="rgba(255,255,255,0.10)"
+              />
+              <path
+                d="M0 20 C45 12 75 24 110 18 C145 12 175 24 210 16 C250 8 280 22 315 17 C345 13 370 22 400 14 L400 28 L0 28 Z"
+                fill="rgba(255,255,255,0.18)"
+              />
+            </svg>
+          </div>
+        ) : null}
 
-      {impuestosListos ? (
-        <PortalAvisoImpuestosListos listos={impuestosListos} />
-      ) : null}
+        <div
+          className={`relative px-6 pt-[calc(env(safe-area-inset-top)+3.5rem+4px)] transition-opacity duration-500 ease-out ${
+            navidad ? "pb-4" : "pb-5"
+          }`}
+          style={{ opacity: heroReady ? 1 : 0 }}
+        >
+          <div className="relative">
+            <div className="flex items-center gap-2">
+              <div className="@container min-w-0 flex-1">
+                <h1
+                  className="font-extrabold text-[30px] text-white"
+                  style={{
+                    fontFamily: "var(--font-rdc-display, inherit)",
+                    fontSize: "clamp(30px, 12cqi, 38px)",
+                    lineHeight: 1.1,
+                    letterSpacing: "-0.02em",
+                    color: "#ffffff",
+                  }}
+                >
+                  <span className="block text-white">
+                    {saludoHora.texto},
+                  </span>
+                  <span className="block break-words text-white">{nombreSaludo}</span>
+                </h1>
 
-      {avisosVisibles.length > 0 ? (
-        <PortalInicioPendiente
-          acciones={avisosVisibles}
-          onCerrar={cerrarAviso}
+                <div className="mt-[14px] flex items-center gap-3 min-w-0">
+              <FichaFecha mes={mesCorto} dia={hoy.getDate()} navidad={navidad} />
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold text-white leading-tight">
+                  {navidad ? "¡Felices fiestas!" : DIAS_SEM[hoy.getDay()]}
+                </p>
+                <p className="mt-0.5 text-[14px] font-medium text-white/75 leading-snug">
+                  {contextoHero}
+                </p>
+              </div>
+                </div>
+              </div>
+
+              {navidad ? (
+                <div className="relative shrink-0 self-center" aria-hidden>
+                  <span
+                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                    style={{
+                      width: 175,
+                      height: 175,
+                      background:
+                        "radial-gradient(circle, rgba(255,200,100,0.15) 0%, transparent 70%)",
+                      filter: "blur(24px)",
+                    }}
+                  />
+                  <img
+                    src="/navidad/santa.png"
+                    alt=""
+                    width={175}
+                    height={158}
+                    className="relative block h-auto w-[150px] min-[360px]:w-[175px] max-w-[175px] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.25)]"
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            <PortalInicioHeroPendientes
+              slides={slidesHero}
+              onOpen={abrirDetalle}
+            />
+            {nPendientes > 0 ? (
+              <button
+                type="button"
+                onClick={abrirLista}
+                className="relative z-[3] mt-2.5 text-[var(--portal-fs-sm)] font-medium text-white/70"
+              >
+                Ver los {nPendientes} pendiente
+                {nPendientes === 1 ? "" : "s"} ›
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <div className="space-y-5 bg-[#f5f5f9] -mx-4 sm:-mx-6 lg:-mx-8 px-5 sm:px-7 lg:px-9 pt-5 pb-2">
+        <PortalPlazosAnillos
+          anillos={anillosVisibles}
+          hoy={hoy}
+          onAbrir={(a) => {
+            const match = tarjetasPendientes.find((t) =>
+              a.id === "honorarios"
+                ? t.tipo === "honorarios"
+                : t.tipo === "sat"
+            );
+            if (match) abrirDetalle(match.id);
+            else abrirLista();
+          }}
         />
-      ) : null}
 
-      <PortalPlazosAnillos anillos={anillosVisibles} hoy={hoy} />
+        <PortalInicioPagosCards
+          deudaHonorarios={deudaNeta}
+          fechaHonorarios={fechaLimiteDate}
+          pagadoMes={pagadoMes}
+          impuestosSat={satMonto}
+          fechaSat={fechaSat}
+          periodoFiscal={impuestosListos?.periodo ?? periodoFiscal}
+          mostrarHonorarios={portalMuestraHonorarios(cliente)}
+          hoy={hoy}
+          onAbrirSat={() => {
+            const sat = tarjetasPendientes.find((t) => t.tipo === "sat");
+            if (sat) abrirDetalle(sat.id);
+            else abrirLista();
+          }}
+          onAbrirHonorarios={() => {
+            const hon = tarjetasPendientes.find((t) => t.tipo === "honorarios");
+            if (hon) abrirDetalle(hon.id);
+            else abrirLista();
+          }}
+        />
 
-      {portalMuestraHonorarios(cliente) ? (
-        <PortalInicioHonorarios deuda={deudaNeta} pagadoMes={pagadoMes} />
-      ) : null}
+        {portalMuestraSituacionFiscal(cliente) ? (
+          <PortalCarpetaInicio cliente={cliente} />
+        ) : null}
 
-      {portalMuestraSituacionFiscal(cliente) ? (
-        <PortalCarpetaInicio cliente={cliente} />
-      ) : null}
+        <PortalInicioCertificados />
 
-      <PortalInicioCalendario
-        cliente={cliente}
-        eventos={eventosCalendario}
+        <PortalInicioContadorCard />
+
+        <PortalInicioCalendario
+          cliente={cliente}
+          eventos={eventosCalendario}
+          hoy={hoy}
+          esListo={(e) => {
+            if (e.tipo === "honorarios") return pagadoMes;
+            if (e.tipo !== "sat") return false;
+            if (
+              e.periodo.mes !== periodoFiscal.mes ||
+              e.periodo.anio !== periodoFiscal.anio
+            ) {
+              return false;
+            }
+            const esPago = e.etiqueta.toLowerCase().includes("pago");
+            return esPago ? pagoSatHecho : declaracionHecha;
+          }}
+          onAbrir={(e) => {
+            const mismoDia = (vence: Date | null | undefined) =>
+              !!vence &&
+              vence.getFullYear() === e.fecha.getFullYear() &&
+              vence.getMonth() === e.fecha.getMonth() &&
+              vence.getDate() === e.fecha.getDate();
+            const delTipo = (t: { tipo: string; vence?: Date | null }) =>
+              e.tipo === "honorarios"
+                ? t.tipo === "honorarios"
+                : t.tipo === "sat";
+            const match =
+              tarjetasPendientes.find(
+                (t) => delTipo(t) && mismoDia(t.vence)
+              ) ?? tarjetasPendientes.find((t) => delTipo(t));
+            if (match) abrirDetalle(match.id);
+            else abrirLista();
+          }}
+        />
+      </div>
+
+      <PortalPendientesSheet
+        open={sheetPendientes}
+        onClose={cerrarSheet}
+        acciones={avisosVisibles}
+        impuestosListos={impuestosListos}
+        telefonoContador={contador?.telefono}
+        montoSat={satMonto}
+        montoHonorarios={Math.max(0, deudaNeta)}
         hoy={hoy}
-        mesInicial={
-          impuestosListos?.fechaLimite
-            ? fechaAMesCalendario(impuestosListos.fechaLimite)
-            : impuestosListos
-              ? {
-                  mes: impuestosListos.periodo.mes,
-                  anio: impuestosListos.periodo.anio,
-                }
-              : undefined
-        }
+        fechaHonorarios={fechaLimiteDate}
+        detalleIdInicial={detalleId}
       />
+    </div>
+  );
+}
+
+function FichaFecha({
+  mes,
+  dia,
+  navidad,
+}: {
+  mes: string;
+  dia: number;
+  navidad: boolean;
+}) {
+  return (
+    <div className="relative h-12 w-11 shrink-0">
+      {navidad ? (
+        <svg
+          className="pointer-events-none absolute left-1/2 z-10 h-[14px] w-[30px] -translate-x-1/2 -top-2"
+          viewBox="0 0 52 26"
+          aria-hidden
+          style={{ filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.2))" }}
+        >
+          <path d="M8 20 C10 10 16 4 26 3 C34 4 40 9 44 20 Z" fill="#e23d3d" />
+          <ellipse cx="26" cy="20.5" rx="20" ry="4.4" fill="#fff" />
+          <circle cx="40" cy="7.5" r="4.6" fill="#fff" />
+        </svg>
+      ) : null}
+      <div
+        className={`flex h-full w-full flex-col items-center justify-center rounded-[12px] ${
+          navidad ? "pt-1" : ""
+        }`}
+        style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
+      >
+        <span className="text-[10px] font-semibold uppercase leading-none tracking-wider text-white/70">
+          {mes}
+        </span>
+        <span className="mt-0.5 text-[20px] font-bold leading-none text-white tabular-nums">
+          {dia}
+        </span>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fmtMxn } from "@/components/portal/portal-ui";
 import {
   firmaAvisoInicio,
@@ -15,272 +14,176 @@ import {
   mensajeWhatsAppPortal,
   waLinkPortal,
 } from "@/lib/portal/whatsapp";
-import { CONTACTO_PUBLICO } from "@/lib/contacto-publico";
-import { GroupedCenterLink } from "@/components/portal/PortalGroupedList";
 
 type Props = {
   acciones: AccionPortal[];
   onCerrar: (firma: string) => void;
 };
 
-function ChevronDir({ izq }: { izq?: boolean }) {
+type BadgeEstado = "Vencido" | "En proceso" | "Próximo";
+
+function badgeDe(accion: AccionPortal): BadgeEstado {
+  if (accion.urgente) return "Vencido";
+  if (
+    accion.clave === "preliminar" ||
+    accion.clave === "impuestos_pendientes" ||
+    accion.clave === "declaraciones"
+  ) {
+    return "En proceso";
+  }
+  return "Próximo";
+}
+
+const BADGE_CLS: Record<BadgeEstado, string> = {
+  Vencido: "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300",
+  "En proceso":
+    "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
+  Próximo: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300",
+};
+
+function IconoClave({ clave }: { clave: string }) {
+  const common =
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl";
+  if (clave === "honorarios") {
+    return (
+      <span className={`${common} bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300`}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <line x1="12" y1="1" x2="12" y2="23" />
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      </span>
+    );
+  }
   return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={izq ? "rotate-180" : ""}
-      aria-hidden
-    >
-      <path d="m9 18 6-6-6-6" />
-    </svg>
+    <span className={`${common} bg-[#ebe9f5] text-[#1a164d] dark:bg-white/10 dark:text-white`}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+      </svg>
+    </span>
   );
 }
 
-export default function PortalInicioPendiente({ acciones, onCerrar }: Props) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [indice, setIndice] = useState(0);
-  const multiples = acciones.length > 1;
-
-  const sincronizar = useCallback(() => {
-    const el = trackRef.current;
-    if (!el || el.clientWidth <= 0) return;
-    const i = Math.round(el.scrollLeft / el.clientWidth);
-    setIndice(Math.min(Math.max(i, 0), Math.max(acciones.length - 1, 0)));
-  }, [acciones.length]);
-
-  const irA = (i: number) => {
-    const el = trackRef.current;
-    const next = Math.min(Math.max(i, 0), acciones.length - 1);
-    setIndice(next);
-    el?.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    setIndice((i) => Math.min(i, Math.max(acciones.length - 1, 0)));
-  }, [acciones.length]);
-
-  if (acciones.length === 0) return null;
-
-  const actual = acciones[Math.min(indice, acciones.length - 1)];
-
-  return (
-    <div>
-      <div
-        ref={trackRef}
-        onScroll={sincronizar}
-        className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-        aria-label="Avisos"
-      >
-        {acciones.map((accion, i) => (
-          <div
-            key={firmaAvisoInicio(accion)}
-            className="w-full shrink-0 snap-center"
-            aria-roledescription="slide"
-            aria-label={`${i + 1} de ${acciones.length}`}
-          >
-            <TarjetaAviso
-              accion={accion}
-              onCerrar={() => onCerrar(firmaAvisoInicio(accion))}
-            />
-          </div>
-        ))}
-      </div>
-
-      {multiples ? (
-        <div className="mt-2.5 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => irA(indice - 1)}
-            disabled={indice <= 0}
-            className="hidden lg:flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 disabled:opacity-30"
-            aria-label="Aviso anterior"
-          >
-            <ChevronDir izq />
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            {acciones.map((accion, i) => (
-              <button
-                key={firmaAvisoInicio(accion)}
-                type="button"
-                onClick={() => irA(i)}
-                aria-label={`Aviso ${i + 1}`}
-                aria-current={i === indice ? "true" : undefined}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === indice
-                    ? "w-4 bg-[var(--portal-navy)]"
-                    : "w-1.5 bg-slate-300"
-                }`}
-              />
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => irA(indice + 1)}
-            disabled={indice >= acciones.length - 1}
-            className="hidden lg:flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 disabled:opacity-30"
-            aria-label="Aviso siguiente"
-          >
-            <ChevronDir />
-          </button>
-        </div>
-      ) : null}
-
-      {multiples && actual ? (
-        <span className="sr-only">
-          {indice + 1} de {acciones.length}: {actual.titulo}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function TarjetaAviso({
+function FilaAviso({
   accion,
   onCerrar,
 }: {
   accion: AccionPortal;
   onCerrar: () => void;
 }) {
-  const urg = accion.urgente;
   const { cliente } = usePortalAuth();
   const { perfil } = usePortalPerfil();
   const { contador } = usePortalContadorAsignado();
+  const badge = badgeDe(accion);
 
-  const nombreCliente =
-    perfil?.perfil.nombre?.trim() ||
-    cliente?.razonSocial?.split(/[ ,]/)[0] ||
-    undefined;
-
-  const urlWhatsApp = useMemo(() => {
-    if (!accion.contactarContador) return null;
-    const quien = nombreCliente
-      ? `soy ${nombreCliente}`
-      : "soy cliente de RDC Contadores";
-    const primerContador = contador?.nombre?.trim().split(/\s+/)[0];
-    const saludo = primerContador
-      ? `Hola ${primerContador}, ${quien}`
-      : `Hola, ${quien}`;
-
-    let msg: string;
-    if (accion.clave === "impuestos_pendientes") {
-      msg = `${saludo}. Revisé mi portal: mis impuestos siguen pendientes${
-        accion.desglose ? ` (${accion.desglose})` : ""
-      }. ¿Me orientas?`;
-    } else if (accion.clave === "meses_anteriores") {
-      msg = `${saludo}. Revisé mi portal: tengo un mes anterior pendiente${
-        accion.titulo ? ` (${accion.titulo})` : ""
-      }. ¿Me orientas para regularizarlo?`;
-    } else if (contador?.telefono) {
-      msg = mensajeWhatsAppAlContador({
+  const hrefPrincipal = (() => {
+    if (!accion.contactarContador) return accion.href;
+    const nombreCliente =
+      perfil?.perfil.nombre?.trim() ||
+      cliente?.razonSocial?.split(/[ ,]/)[0] ||
+      undefined;
+    return waLinkPortal(
+      contador?.telefono,
+      mensajeWhatsAppAlContador({
         nombreCliente,
-        nombreContador: contador.nombre,
+        nombreContador: contador?.nombre,
         montoPendiente:
-          accion.monto != null && accion.monto > 0
-            ? fmtMxn(accion.monto)
-            : undefined,
-      });
-    } else {
-      const motivo =
-        accion.clave === "honorarios"
-          ? "honorarios"
-          : accion.clave === "declaraciones"
-            ? "pago_impuestos"
-            : "cumplimiento";
-      msg = mensajeWhatsAppPortal(motivo, {
-        nombre: nombreCliente,
-        montoPendiente:
-          accion.monto != null && accion.monto > 0
-            ? fmtMxn(accion.monto)
-            : undefined,
-      });
-    }
-
-    const tel = contador?.telefono;
-    if (tel) return waLinkPortal(tel, msg);
-    return CONTACTO_PUBLICO.whatsapp.buildUrl(msg);
-  }, [accion, contador, nombreCliente]);
-
-  const ctaClass = urg
-    ? "bg-red-500 hover:bg-red-600"
-    : "bg-[var(--portal-navy)] hover:bg-[var(--portal-navy-hover)]";
-
-  const cta =
-    accion.contactarContador && urlWhatsApp ? (
-      <a
-        href={urlWhatsApp}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`portal-press flex w-full items-center justify-center h-11 px-5 rounded-xl text-[15px] font-semibold text-white ${ctaClass}`}
-      >
-        {accion.cta}
-      </a>
-    ) : (
-      <Link
-        href={accion.href}
-        className={`portal-press flex w-full items-center justify-center h-11 px-5 rounded-xl text-[15px] font-semibold text-white ${ctaClass}`}
-      >
-        {accion.cta}
-      </Link>
+          accion.monto != null ? fmtMxn(accion.monto) : undefined,
+      }) || mensajeWhatsAppPortal("Necesito ayuda con un pendiente del portal.")
     );
-
-  const secundarioHref =
-    accion.hrefSecundario ??
-    (accion.clave === "honorarios" ? "/portal/honorarios#comprobante" : null);
-  const secundarioLabel =
-    accion.ctaSecundario ??
-    (accion.clave === "honorarios" ? "Ya pagué · Subir foto" : null);
+  })();
 
   return (
-    <div className="relative bg-white dark:bg-slate-900 rounded-2xl px-5 py-5 pr-12">
-      <button
-        type="button"
-        onClick={onCerrar}
-        className="absolute top-3.5 right-3.5 h-7 w-7 rounded-full bg-slate-100 dark:bg-white/10 text-slate-400 flex items-center justify-center"
-        aria-label="Cerrar aviso"
-      >
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden>
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
-      {accion.etiqueta ? (
-        <p className="text-[13px] font-medium text-slate-500 mb-1">
-          {accion.etiqueta}
-        </p>
-      ) : null}
-      <h2 className="text-[22px] font-bold text-slate-900 dark:text-white leading-snug tracking-tight">
-        {accion.titulo}
-      </h2>
-      {accion.monto != null && accion.monto > 0 ? (
-        <p
-          className={`text-[28px] font-bold tabular-nums leading-none mt-2 ${
-            urg ? "text-red-500" : "text-slate-900 dark:text-white"
-          }`}
-        >
-          {fmtMxn(accion.monto)}
-        </p>
-      ) : null}
-      {accion.desglose ? (
-        <p className="text-[13px] text-slate-500 mt-1">{accion.desglose}</p>
-      ) : null}
-      <p className="text-[15px] text-slate-600 dark:text-slate-400 mt-2 leading-snug">
-        {accion.detalle}
-      </p>
-      <div className="mt-4 flex flex-col">
-        {cta}
-        {secundarioHref && secundarioLabel ? (
-          <GroupedCenterLink href={secundarioHref}>
-            {secundarioLabel}
-          </GroupedCenterLink>
-        ) : null}
+    <div className="flex items-start gap-3 px-3.5 py-3.5">
+      <IconoClave clave={accion.clave} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold text-slate-900 dark:text-white leading-snug truncate">
+              {accion.titulo}
+            </p>
+            {accion.etiqueta ? (
+              <p className="mt-0.5 text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                {accion.etiqueta}
+                {accion.monto != null ? ` · ${fmtMxn(accion.monto)}` : ""}
+              </p>
+            ) : accion.monto != null ? (
+              <p className="mt-0.5 text-[12px] font-medium text-slate-500 tabular-nums">
+                {fmtMxn(accion.monto)}
+              </p>
+            ) : null}
+          </div>
+          <span
+            className={`shrink-0 inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLS[badge]}`}
+          >
+            {badge}
+          </span>
+        </div>
+        <div className="mt-2.5 flex items-center gap-2">
+          {accion.contactarContador ? (
+            <a
+              href={hrefPrincipal}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="portal-press inline-flex items-center justify-center h-9 px-3.5 rounded-xl text-[13px] font-semibold text-white"
+              style={{ backgroundColor: "#1a164d" }}
+            >
+              {accion.cta}
+            </a>
+          ) : (
+            <Link
+              href={hrefPrincipal}
+              className="portal-press inline-flex items-center justify-center h-9 px-3.5 rounded-xl text-[13px] font-semibold text-white"
+              style={{ backgroundColor: "#1a164d" }}
+            >
+              {accion.cta}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={onCerrar}
+            className="text-[12px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1"
+          >
+            Ocultar
+          </button>
+        </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Lista compacta "Lo que sigue" (reemplaza el carrusel).
+ * Orden viene de ordenarPendientesInicio en el padre.
+ */
+export default function PortalInicioPendiente({ acciones, onCerrar }: Props) {
+  if (acciones.length === 0) {
+    return (
+      <section className="px-1">
+        <h2 className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 mb-2.5 px-0.5">
+          Lo que sigue
+        </h2>
+        <div className="rounded-[18px] bg-white dark:bg-[#2c2c2e] shadow-[0_8px_24px_rgba(15,23,42,0.05)] px-4 py-5 text-[14px] font-medium text-slate-500 dark:text-slate-400">
+          Nada pendiente por ahora. Estás al corriente.
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="px-1">
+      <h2 className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 mb-2.5 px-0.5">
+        Lo que sigue
+      </h2>
+      <div className="rounded-[18px] bg-white dark:bg-[#2c2c2e] shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden divide-y divide-slate-100 dark:divide-white/10">
+        {acciones.map((accion) => (
+          <FilaAviso
+            key={firmaAvisoInicio(accion)}
+            accion={accion}
+            onCerrar={() => onCerrar(firmaAvisoInicio(accion))}
+          />
+        ))}
+      </div>
+    </section>
   );
 }

@@ -1,0 +1,212 @@
+"use client";
+
+import Link from "next/link";
+import { fmtMxn } from "@/components/portal/portal-ui";
+import { MESES_NOM, type Periodo } from "@/lib/clientes";
+import { hrefDeclaraciones } from "@/lib/portal/href-declaraciones";
+import { diasHastaFecha } from "@/components/portal/PortalPlazosAnillos";
+import PortalCard from "@/components/portal/ui/PortalCard";
+
+type Props = {
+  deudaHonorarios: number;
+  fechaHonorarios: Date;
+  pagadoMes: boolean;
+  impuestosSat: number;
+  fechaSat?: Date | null;
+  periodoFiscal: Periodo;
+  mostrarHonorarios: boolean;
+  hoy?: Date;
+  onAbrirSat?: () => void;
+  onAbrirHonorarios?: () => void;
+};
+
+function fmtCorta(d: Date) {
+  return `${d.getDate()} ${MESES_NOM[d.getMonth()].slice(0, 3).toLowerCase()}`;
+}
+
+type Estado = "vencido" | "por_pagar" | "al_dia";
+
+function estadoDe(monto: number, fecha: Date | null | undefined, hoy: Date): Estado {
+  if (monto <= 0) return "al_dia";
+  if (fecha && diasHastaFecha(fecha, hoy) < 0) return "vencido";
+  return "por_pagar";
+}
+
+/** Dos tarjetas independientes. Los montos de SAT y honorarios no se suman. */
+export default function PortalInicioPagosCards({
+  deudaHonorarios,
+  fechaHonorarios,
+  pagadoMes,
+  impuestosSat,
+  fechaSat,
+  periodoFiscal,
+  mostrarHonorarios,
+  hoy,
+  onAbrirSat,
+  onAbrirHonorarios,
+}: Props) {
+  const ahora = hoy ?? new Date();
+  const sat = Math.max(0, impuestosSat);
+  const rdc = Math.max(0, deudaHonorarios);
+  const estSat = estadoDe(sat, fechaSat, ahora);
+  const estRdc =
+    pagadoMes && rdc <= 0 ? ("al_dia" as const) : estadoDe(rdc, fechaHonorarios, ahora);
+
+  return (
+    <section className="px-1">
+      <div className={`grid gap-3 ${mostrarHonorarios ? "grid-cols-2" : "grid-cols-1"}`}>
+        <AdeudoCard
+          etiqueta="Impuestos SAT"
+          icono="doc"
+          estado={estSat}
+          monto={sat}
+          fecha={fechaSat}
+          href={hrefDeclaraciones(periodoFiscal, "documentos-periodo")}
+          onAbrir={onAbrirSat}
+        />
+        {mostrarHonorarios ? (
+          <AdeudoCard
+            etiqueta="Honorarios RDC"
+            icono="maletin"
+            estado={estRdc}
+            monto={rdc}
+            fecha={fechaHonorarios}
+            href="/portal/honorarios#pago"
+            onAbrir={onAbrirHonorarios}
+          />
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function AdeudoCard({
+  etiqueta,
+  icono,
+  estado,
+  monto,
+  fecha,
+  href,
+  onAbrir,
+}: {
+  etiqueta: string;
+  icono: "doc" | "maletin";
+  estado: Estado;
+  monto: number;
+  fecha?: Date | null;
+  href: string;
+  onAbrir?: () => void;
+}) {
+  const cuando = fecha ? fmtCorta(fecha) : "";
+  const linea =
+    estado === "vencido"
+      ? cuando
+        ? `Venció ${cuando}`
+        : "Venció"
+      : estado === "por_pagar"
+        ? cuando
+          ? `Vence ${cuando}`
+          : "Vence"
+        : null;
+  const colorLinea = estado === "vencido" ? "#c0392b" : "#F28C28";
+  const tonoIcono =
+    icono === "doc"
+      ? { fondo: "#f0f0f7", tinta: "#1a164d" }
+      : { fondo: "#E0F7FA", tinta: "#0891B2" };
+
+  const body = (
+    <>
+      <div className="flex items-center gap-1.5">
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+          style={{ backgroundColor: tonoIcono.fondo, color: tonoIcono.tinta }}
+          aria-hidden
+        >
+          {icono === "doc" ? <IconDoc /> : <IconMaletin />}
+        </span>
+        <p className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-none text-[#1a164d] dark:text-white">
+          {etiqueta}
+        </p>
+        {monto > 0 ? (
+          <p className="shrink-0 text-[18px] font-bold tabular-nums leading-none tracking-tight text-[#1a164d] dark:text-white">
+            {fmtMxn(monto)}
+          </p>
+        ) : null}
+      </div>
+      <div className="mt-[10px] flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {linea ? (
+            <>
+              <i
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: colorLinea }}
+                aria-hidden
+              />
+              <p
+                className="truncate text-[12px] font-semibold leading-none"
+                style={{ color: colorLinea }}
+              >
+                {linea}
+              </p>
+            </>
+          ) : (
+            <p className="truncate text-[12px] font-semibold leading-none text-[#2f9e6b]">
+              Al día
+            </p>
+          )}
+        </div>
+        {monto > 0 ? (
+          <span className="inline-flex h-[30px] shrink-0 items-center rounded-full bg-[#1a164d] px-3 text-[13px] font-semibold text-white">
+            Pagar
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
+
+  const clase = "!rounded-[18px] !px-[14px] !py-3 active:scale-[0.99] transition-transform";
+
+  if (onAbrir) {
+    return (
+      <PortalCard
+        as="article"
+        className={`${clase} cursor-pointer`}
+        onClick={onAbrir}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") onAbrir();
+        }}
+      >
+        {body}
+      </PortalCard>
+    );
+  }
+
+  return (
+    <Link href={href} className="block">
+      <PortalCard as="article" className={clase}>
+        {body}
+      </PortalCard>
+    </Link>
+  );
+}
+
+function IconDoc() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  );
+}
+
+function IconMaletin() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="2" y="7" width="20" height="14" rx="2" />
+      <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+      <path d="M2 12h20" />
+    </svg>
+  );
+}

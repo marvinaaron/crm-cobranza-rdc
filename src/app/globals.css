@@ -293,6 +293,48 @@ html.dark .rdc-admin {
     transform: translateY(10px) rotate(calc(var(--hero-rotate, 0deg) * 0.6));
   }
 }
+
+/* Glow lento del hero del portal (Inicio). */
+@keyframes portal-hero-glow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(-12px, 10px, 0) scale(1.12);
+    opacity: 0.85;
+  }
+}
+.portal-hero-glow {
+  animation: portal-hero-glow 8s ease-in-out infinite;
+}
+.portal-hero-glow-alt {
+  animation: portal-hero-glow 10s ease-in-out infinite reverse;
+}
+
+@keyframes portal-snow-fall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  100% {
+    transform: translate3d(var(--snow-sway, 15px), 110vh, 0);
+  }
+}
+.portal-snowflake {
+  animation: portal-snow-fall var(--snow-duration, 8s) linear var(--snow-delay, 0s)
+    infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-snowflake {
+    animation: none !important;
+    will-change: auto;
+  }
+}
+
 .hero-float {
   animation: hero-float 4.2s ease-in-out infinite;
 }
@@ -402,8 +444,43 @@ html.dark body {
   --bbva-brand-hover: #003566;
   --bbva-brand-soft: rgba(0, 68, 129, 0.1);
   --bbva-brand-border: rgba(0, 68, 129, 0.26);
-  --portal-surface: #f2f2f7;
+  /* Superficies */
+  --portal-surface: #f5f5f9;
+  --portal-card: #ffffff;
+  --portal-border: #eeeef3;
+  --portal-track: #e8e8f0;
+  --portal-icon-btn: #f2f2f6;
+  --portal-ink: #1a164d;
   --portal-ink-muted: rgba(26, 22, 77, 0.48);
+  --portal-text-secondary: #64748b;
+  /* Urgencia */
+  --portal-danger: #c0392b;
+  --portal-danger-soft: #fff1f0;
+  --portal-warn: #F28C28;
+  --portal-warn-soft: #FFF4E8;
+  --portal-warn-ink: #F28C28;
+  --portal-ok: #2f9e6b;
+  --portal-ok-soft: #eaf7f0;
+  /* Radios */
+  --portal-radius-sm: 12px;
+  --portal-radius-md: 16px;
+  --portal-radius-lg: 20px;
+  --portal-radius-xl: 28px;
+  /* Sombra / tipografía / espacio */
+  --portal-shadow-card: 0 2px 8px rgba(26, 22, 77, 0.06);
+  --portal-fs-xs: 12px;
+  --portal-fs-sm: 13px;
+  --portal-fs-md: 15px;
+  --portal-fs-lg: 18px;
+  --portal-fs-xl: 20px;
+  --portal-fs-2xl: 26px;
+  --portal-fs-3xl: 32px;
+  --portal-space-1: 4px;
+  --portal-space-2: 8px;
+  --portal-space-3: 12px;
+  --portal-space-4: 16px;
+  --portal-space-5: 20px;
+  --portal-space-6: 24px;
   /* Azul de gastos del visor · amarillo Notes iOS · sheets = notificaciones */
   --portal-gastos: #1e3a8a;
   --portal-ingresos: #06b6d4;
@@ -419,12 +496,22 @@ html.dark body {
 }
 html.dark .rdc-portal {
   --portal-surface: var(--rdc-dark-canvas);
+  --portal-card: #2c2c2e;
+  --portal-border: rgba(255, 255, 255, 0.1);
+  --portal-track: rgba(255, 255, 255, 0.12);
+  --portal-icon-btn: rgba(255, 255, 255, 0.08);
   --portal-navy: #d1d1d6;
   --portal-navy-hover: #e5e5ea;
   --portal-navy-soft: rgba(255, 255, 255, 0.06);
   --portal-navy-muted: rgba(255, 255, 255, 0.1);
   --portal-navy-border: var(--rdc-dark-line);
+  --portal-ink: #f5f5f7;
   --portal-ink-muted: var(--rdc-dark-muted);
+  --portal-text-secondary: #98989f;
+  --portal-danger-soft: rgba(192, 57, 43, 0.18);
+  --portal-warn-soft: rgba(242, 140, 40, 0.18);
+  --portal-ok-soft: rgba(47, 158, 107, 0.18);
+  --portal-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 html.dark .rdc-portal .portal-sidebar-link-active {
@@ -994,9 +1081,23 @@ html.dark body.rdc-admin :is(.rdc-app-chrome, .rdc-admin-header) {
   background-color: var(--rdc-dark-chrome) !important;
   box-shadow: none;
 }
-html.dark .rdc-portal :is(.rdc-app-chrome) {
+html.dark .rdc-portal :is(.rdc-app-chrome):not([data-inicio-over-hero="1"]) {
   background-color: var(--rdc-dark-chrome) !important;
   box-shadow: none;
+}
+html.dark .rdc-portal :is(.rdc-app-chrome)[data-inicio-over-hero="1"] {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Light: transparente real sobre el hero (sin blanco residual). */
+.rdc-portal :is(.rdc-app-chrome)[data-inicio-over-hero="1"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 html.dark .rdc-portal .rdc-bottom-nav {
   background-color: var(--rdc-dark-chrome) !important;
@@ -1196,6 +1297,51 @@ html.dark .documento-presupuesto :is(.border-slate-300) {
 }
 @media (prefers-reduced-motion: reduce) {
   .rdc-pulse-dot {
+    animation: none;
+  }
+}
+
+@keyframes rdc-estado-pulso {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+}
+.rdc-estado-pulso {
+  animation: rdc-estado-pulso 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rdc-estado-pulso {
+    animation: none;
+  }
+}
+
+/* Una gota de nieve se estira y vuelve. */
+@keyframes rdc-gota-nieve {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.3);
+  }
+}
+.rdc-gota-nieve {
+  transform-origin: top center;
+  animation: rdc-gota-nieve 4s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+}
+.rdc-carrusel-x {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.rdc-carrusel-x::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rdc-gota-nieve {
     animation: none;
   }
 }

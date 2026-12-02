@@ -27,6 +27,7 @@ import ModalCambioHonorarios from '@/components/admin/ModalCambioHonorarios';
 import { formatCurrencyInput, parseMontoInput } from '@/lib/monto-input';
 import { useNotify } from '@/components/ConfirmProvider';
 import { isValidEmail, normalizarEmail } from '@/lib/email';
+import { nombreEstadoMx } from '@/lib/estados-mx';
 import {
   guardarCredencialPortal,
   getCredencialPortal,
@@ -1338,6 +1339,26 @@ export default function CRMClientes() {
                 value={formClient.email}
                 onChange={(email) => setFormClient({ ...formClient, email })}
               />
+              {isEditModalOpen && (
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">
+                    Estado donde vive
+                  </label>
+                  <div
+                    className={`w-full rounded-2xl border border-transparent bg-slate-50 px-6 py-4 text-base font-black ${
+                      nombreEstadoMx(accesosPortal[formClient.id]?.estadoResidencia)
+                        ? "text-slate-700"
+                        : "text-slate-300"
+                    }`}
+                  >
+                    {nombreEstadoMx(accesosPortal[formClient.id]?.estadoResidencia) ??
+                      "Sin especificar"}
+                  </div>
+                  <p className="mt-2 ml-1 text-[9px] font-bold leading-relaxed text-slate-400">
+                    Lo elige el cliente en su perfil. Aquí solo se consulta.
+                  </p>
+                </div>
+              )}
               <div>
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2 block">WhatsApp / teléfono</label>
                 <input

@@ -1,9 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { MESES_NOM } from "@/lib/clientes";
-import { GroupedSection } from "@/components/portal/PortalGroupedList";
-import { useAnilloFill } from "@/hooks/useAnilloFill";
+import {
+  PORTAL_URGENCIA,
+  urgenciaDeDias,
+} from "@/components/portal/portal-ui";
+import PortalCard from "@/components/portal/ui/PortalCard";
+import PortalSectionTitle from "@/components/portal/ui/PortalSectionTitle";
+import PortalRingProgress from "@/components/portal/ui/PortalRingProgress";
 
 export type TonoPlazo =
   | "hecho"
@@ -20,22 +24,10 @@ export type AnilloPlazo = {
   fecha: Date;
   hecho: boolean;
   href: string;
-  /** WhatsApp u otro enlace fuera del portal. */
   externo?: boolean;
   pie?: string;
   ventana?: number;
-  /** Declaración / e.firma: no usan el verde de “hecho”. */
   tonoFijo?: TonoPlazo;
-};
-
-const COLOR: Record<TonoPlazo, { stroke: string; texto: string }> = {
-  hecho: { stroke: "#10b981", texto: "text-emerald-600" },
-  navy: { stroke: "var(--portal-navy, #1a164d)", texto: "text-[var(--portal-navy)]" },
-  negro: { stroke: "#111111", texto: "text-slate-900" },
-  amarillo: { stroke: "#eab308", texto: "text-yellow-600" },
-  naranja: { stroke: "#FDB203", texto: "text-marca-naranja" },
-  gris: { stroke: "#cbd5e1", texto: "text-slate-400" },
-  rojo: { stroke: "#ef4444", texto: "text-red-500" },
 };
 
 export function tonoEfirma(diasRestantes: number): TonoPlazo {
@@ -45,19 +37,11 @@ export function tonoEfirma(diasRestantes: number): TonoPlazo {
   return "negro";
 }
 
-const BOX = 72;
-const R = 28;
-const STROKE = 5.5;
-const CIRC = 2 * Math.PI * R;
-const ARC_DEG = 270;
-const ARC = (ARC_DEG / 360) * CIRC;
-const VENTANA = 17;
-
 export function tonoPlazo(hecho: boolean, diasRestantes: number): TonoPlazo {
   if (hecho) return "hecho";
-  if (diasRestantes > 5) return "navy";
-  if (diasRestantes >= 3) return "amarillo";
-  return "naranja";
+  if (diasRestantes < 5) return "rojo";
+  if (diasRestantes < 15) return "amarillo";
+  return "navy";
 }
 
 export function diasHastaFecha(fecha: Date, hoy = new Date()): number {
@@ -66,172 +50,133 @@ export function diasHastaFecha(fecha: Date, hoy = new Date()): number {
   return Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-function pctAnillo(
-  tono: TonoPlazo,
-  hecho: boolean,
-  dias: number,
-  ventana = VENTANA
-): number {
-  if (tono === "gris" || tono === "rojo" || hecho || dias < 0) return 100;
-  return Math.min(
-    100,
-    Math.max(8, Math.round(((ventana - dias) / ventana) * 100))
-  );
-}
-
 function fmtDiaMesCorto(d: Date): string {
   return `${d.getDate()} ${MESES_NOM[d.getMonth()].slice(0, 3).toLowerCase()}`;
 }
 
-function ChevronGris() {
-  return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-slate-400 shrink-0"
-      aria-hidden
-    >
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  );
-}
-
-type Props = { anillos: AnilloPlazo[]; hoy?: Date };
-
-export default function PortalPlazosAnillos({ anillos, hoy }: Props) {
-  const ahora = hoy ?? new Date();
-
-  return (
-    <GroupedSection label="Plazos">
-      <div
-        className={`grid gap-1 px-2 py-4 ${
-          anillos.length >= 4
-            ? "grid-cols-2 sm:grid-cols-4"
-            : anillos.length === 2
-              ? "grid-cols-2"
-              : "grid-cols-3"
-        }`}
-      >
-        {anillos.map((a, i) => (
-          <AnilloPlazoItem
-            key={a.id}
-            anillo={a}
-            hoy={ahora}
-            delayMs={i * 70}
-          />
-        ))}
-      </div>
-    </GroupedSection>
-  );
-}
-
-function AnilloPlazoItem({
-  anillo: a,
-  hoy,
-  delayMs,
-}: {
-  anillo: AnilloPlazo;
-  hoy: Date;
-  delayMs: number;
-}) {
-  const dias = diasHastaFecha(a.fecha, hoy);
-  const tono = a.tonoFijo ?? tonoPlazo(a.hecho, dias);
-  const color = COLOR[tono];
-  const pct = pctAnillo(tono, a.hecho, dias, a.ventana);
-  const offset = useAnilloFill(ARC, pct);
-  const inactivo = tono === "gris";
-  const pie =
-    a.pie ??
-    (tono === "gris"
-      ? "Pagado"
-      : tono === "rojo" && a.id === "declaracion"
-        ? "Pendiente"
-        : a.hecho
-          ? "Listo"
-          : fmtDiaMesCorto(a.fecha));
-  const claseFila = `flex flex-col items-center gap-0.5 rounded-xl px-1 py-1 active:bg-slate-50 ${
-    inactivo ? "opacity-70" : ""
-  }`;
-  const interior = (
-    <>
-      <span
-        className="relative shrink-0"
-        style={{ width: BOX, height: BOX }}
-        role="img"
-        aria-label={`${a.label} · ${pie}`}
-      >
-        <svg
-          width={BOX}
-          height={BOX}
-          className="rotate-[135deg]"
-          aria-hidden
-        >
-          <circle
-            cx={BOX / 2}
-            cy={BOX / 2}
-            r={R}
-            fill="none"
-            stroke="var(--rdc-ring-track)"
-            strokeWidth={STROKE}
-            strokeLinecap="round"
-            strokeDasharray={`${ARC} ${CIRC}`}
-          />
-          <circle
-            cx={BOX / 2}
-            cy={BOX / 2}
-            r={R}
-            fill="none"
-            stroke={color.stroke}
-            strokeWidth={STROKE}
-            strokeLinecap="round"
-            strokeDasharray={`${ARC} ${CIRC}`}
-            strokeDashoffset={offset}
-            className="transition-[stroke-dashoffset] duration-700 ease-out"
-            style={{ transitionDelay: `${delayMs}ms` }}
-          />
-        </svg>
-        <span
-          className={`absolute inset-0 flex items-center justify-center font-bold tabular-nums text-[22px] leading-none ${color.texto}`}
-        >
-          {a.fecha.getDate()}
-        </span>
-      </span>
-      <span
-        className={`inline-flex items-center justify-center gap-0.5 -mt-1.5 text-[13px] font-semibold text-center leading-tight ${
-          inactivo ? "text-slate-400" : "text-slate-900"
-        }`}
-      >
-        {a.label}
-        <ChevronGris />
-      </span>
-      <span className="text-[12px] text-slate-500 text-center leading-none">
-        {pie}
-      </span>
-    </>
-  );
-
-  if (a.externo) {
-    return (
-      <a
-        href={a.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={claseFila}
-      >
-        {interior}
-      </a>
-    );
+function etiquetaCorta(id: string): string {
+  switch (id) {
+    case "honorarios":
+      return "Honorarios";
+    case "declaracion":
+      return "Declaración";
+    case "pago-sat":
+      return "Pago SAT";
+    default:
+      return "Plazo";
   }
+}
+
+const VENTANA_DEFAULT = 17;
+
+function colorAnillo(hecho: boolean, dias: number): { trazo: string; texto: string } {
+  if (hecho) return { trazo: PORTAL_URGENCIA.ok, texto: PORTAL_URGENCIA.ok };
+  const u = urgenciaDeDias(dias);
+  if (u === "vencido") return { trazo: PORTAL_URGENCIA.danger, texto: PORTAL_URGENCIA.danger };
+  if (u === "proximo") return { trazo: PORTAL_URGENCIA.warn, texto: PORTAL_URGENCIA.warnInk };
+  return { trazo: PORTAL_URGENCIA.purple, texto: PORTAL_URGENCIA.purple };
+}
+
+type Props = {
+  anillos: AnilloPlazo[];
+  hoy?: Date;
+  onAbrir?: (anillo: AnilloPlazo) => void;
+};
+
+export default function PortalPlazosAnillos({ anillos, hoy, onAbrir }: Props) {
+  const ahora = hoy ?? new Date();
+  const visibles = anillos.filter((a) => a.id !== "efirma").slice(0, 3);
+  if (visibles.length === 0) return null;
 
   return (
-    <Link href={a.href} className={claseFila}>
-      {interior}
-    </Link>
+    <section className="relative z-[1] px-1 -mt-6" aria-label="Faltan para">
+      <PortalCard>
+        <PortalSectionTitle
+          icon={
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          }
+        >
+          Faltan para…
+        </PortalSectionTitle>
+        <div
+          className={`grid gap-2 ${
+            visibles.length === 2 ? "grid-cols-2" : "grid-cols-3"
+          }`}
+        >
+          {visibles.map((a, i) => {
+            const dias = diasHastaFecha(a.fecha, ahora);
+            const color = colorAnillo(a.hecho, dias);
+            const ventana = a.ventana ?? VENTANA_DEFAULT;
+            const value = a.hecho
+              ? 100
+              : dias < 0
+                ? 100
+                : Math.min(
+                    100,
+                    Math.max(8, Math.round(((ventana - dias) / ventana) * 100))
+                  );
+            return (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => onAbrir?.(a)}
+                className="flex flex-col items-center px-0.5 py-1 text-center active:scale-[0.98] transition-transform"
+              >
+                <p className="text-[var(--portal-fs-xs)] font-medium text-[var(--portal-text-secondary)] leading-none mb-2">
+                  {etiquetaCorta(a.id)}
+                </p>
+                <PortalRingProgress
+                  size={80}
+                  stroke={12}
+                  value={value}
+                  max={100}
+                  color={color.trazo}
+                  arc="gauge"
+                  delayMs={i * 90}
+                  aria-label={`${etiquetaCorta(a.id)} · ${
+                    a.hecho ? "listo" : `${Math.max(0, dias)} días`
+                  }`}
+                >
+                  {a.hecho ? (
+                    <svg
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke={PORTAL_URGENCIA.ok}
+                      strokeWidth="2.6"
+                      aria-hidden
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  ) : (
+                    <>
+                      <span
+                        className="text-[24px] font-bold tabular-nums tracking-tight"
+                        style={{ color: color.texto }}
+                      >
+                        {Math.max(0, dias)}
+                      </span>
+                      <span
+                        className="mt-0.5 text-[11px] font-medium"
+                        style={{ color: color.texto }}
+                      >
+                        días
+                      </span>
+                    </>
+                  )}
+                </PortalRingProgress>
+                <p className="mt-1.5 text-[var(--portal-fs-xs)] font-semibold text-[var(--portal-text-secondary)] leading-none">
+                  {fmtDiaMesCorto(a.fecha)}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </PortalCard>
+    </section>
   );
 }

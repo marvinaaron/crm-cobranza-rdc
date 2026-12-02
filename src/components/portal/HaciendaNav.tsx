@@ -109,8 +109,8 @@ type Props = {
 type Thumb = { left: number; width: number };
 
 /**
- * Sección única HACIENDA CFDI — después de Perfil en el sidebar.
- * En móvil: píldoras con iconos cuando estás en rutas /portal/hacienda.
+ * Sección CFDI Hacienda en el drawer de navegación (variante sidebar)
+ * o píldoras en rutas /portal/hacienda (variante pills).
  */
 export default function HaciendaNav({ variante = "sidebar" }: Props) {
   const pathname = usePathname();

@@ -280,6 +280,13 @@ export default function SheetRegistrarPago({ onClose, onAplicado }: Props) {
   const monto = parseMontoInput(montoInput);
   const puedeGuardar = monto > 0 && cliente != null && !guardando;
 
+  const totalSeleccion = useMemo(() => {
+    if (soloExtra || seleccion.size === 0) return 0;
+    return deudas
+      .filter((item) => seleccion.has(item.key))
+      .reduce((acc, item) => acc + item.saldo, 0);
+  }, [soloExtra, seleccion, deudas]);
+
   function llenarImporte(keys: Set<string>) {
     const suma = deudas
       .filter((item) => keys.has(item.key))
@@ -630,7 +637,18 @@ export default function SheetRegistrarPago({ onClose, onAplicado }: Props) {
           </div>
         ) : null}
 
-        <div className="shrink-0 px-5 sm:px-6 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] bg-white dark:bg-[#333336] border-t border-slate-100">
+        <div className="shrink-0 px-5 sm:px-6 pt-2.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] bg-white dark:bg-[#333336] border-t border-slate-100">
+          {totalSeleccion > 0 ? (
+            <div className="mb-2 flex items-baseline justify-between gap-3 px-0.5">
+              <span className="text-[12px] font-semibold text-slate-500">
+                Total seleccionado
+                {seleccion.size > 1 ? ` · ${seleccion.size}` : ""}
+              </span>
+              <span className="text-[14px] font-bold tabular-nums text-slate-900 dark:text-white">
+                {mxn(totalSeleccion)}
+              </span>
+            </div>
+          ) : null}
           <button
             type="submit"
             disabled={!puedeGuardar}

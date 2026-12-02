@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { fmtMxn } from "@/components/portal/portal-ui";
 import PortalMontoAnimado from "@/components/portal/PortalMontoAnimado";
-import { GroupedSection } from "@/components/portal/PortalGroupedList";
 import { usePortalAuth } from "@/context/PortalAuthContext";
 import { usePortalPerfil } from "@/components/portal/PortalPerfilContext";
 import { usePortalContadorAsignado } from "@/components/portal/usePortalContadorAsignado";
@@ -11,21 +12,27 @@ import {
   mensajeWhatsAppAlContador,
   waLinkPortal,
 } from "@/lib/portal/whatsapp";
-import Link from "next/link";
+import { hrefDeclaraciones } from "@/lib/portal/href-declaraciones";
+import type { Periodo } from "@/lib/clientes";
 
 type Props = {
   deuda: number;
   pagadoMes: boolean;
+  /** Impuestos SAT pendientes (si hay). */
+  impuestosSat?: number;
+  periodoFiscal?: Periodo;
+  /** Si false, no muestra la tarjeta de contador (el padre la pone aparte). */
+  mostrarContador?: boolean;
 };
 
 const WhatsAppIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
     <path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.4.5-.6.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.1-.6-1.5-.9-2.1-.2-.5-.5-.5-.6-.5h-.6c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2 0 1.3.9 2.5 1 2.7.1.2 1.7 2.7 4.3 3.8.6.3 1.1.4 1.4.5.6.2 1.2.2 1.6.1.5-.1 1.6-.6 1.8-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z" />
   </svg>
 );
 
 const CalendarIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <rect x="3" y="4" width="18" height="18" rx="2" />
     <line x1="16" y1="2" x2="16" y2="6" />
     <line x1="8" y1="2" x2="8" y2="6" />
@@ -33,10 +40,25 @@ const CalendarIcon = () => (
   </svg>
 );
 
-export default function PortalInicioHonorarios({ deuda, pagadoMes }: Props) {
+/**
+ * Resumen de pagos (SAT + Honorarios) sin duplicar montos,
+ * más tarjeta compacta del contador.
+ */
+export default function PortalInicioHonorarios({
+  deuda,
+  pagadoMes,
+  impuestosSat = 0,
+  periodoFiscal,
+  mostrarContador = true,
+}: Props) {
   const { contador, cargando } = usePortalContadorAsignado();
   const { cliente } = usePortalAuth();
   const { perfil } = usePortalPerfil();
+  const [abierto, setAbierto] = useState(false);
+
+  const sat = Math.max(0, impuestosSat);
+  const rdc = Math.max(0, deuda);
+  const total = sat + rdc;
 
   const nombreCliente =
     perfil?.perfil.nombre?.trim() ||
@@ -56,99 +78,159 @@ export default function PortalInicioHonorarios({ deuda, pagadoMes }: Props) {
     mensajeWhatsAppAlContador({
       nombreCliente,
       nombreContador: contador?.nombre,
-      montoPendiente: deuda > 0 ? fmtMxn(deuda) : undefined,
+      montoPendiente: rdc > 0 ? fmtMxn(rdc) : undefined,
     })
   );
 
   return (
-    <GroupedSection label="Honorarios">
-      <div className="px-4 py-4 space-y-4">
-        <div>
-          <p className="text-[13px] text-slate-500">Saldo con el despacho</p>
-          <p
-            className={`mt-0.5 text-[28px] font-bold tabular-nums leading-none ${
-              deuda > 0 ? "text-slate-900" : "text-emerald-600"
-            }`}
+    <div className="space-y-5 px-1">
+      <section>
+        <h2 className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 mb-2.5 px-0.5">
+          Resumen de pagos
+        </h2>
+        <div className="rounded-[18px] bg-white dark:bg-[#2c2c2e] shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setAbierto((v) => !v)}
+            className="w-full flex items-center justify-between gap-3 px-4 py-4 text-left"
+            aria-expanded={abierto}
           >
-            {deuda > 0 ? <PortalMontoAnimado value={deuda} /> : "Al corriente"}
-          </p>
-          <p className="mt-1 text-[13px] text-slate-500">
-            {pagadoMes && deuda > 0
-              ? "Este mes cubierto · queda trabajo adicional"
-              : pagadoMes
-                ? "Este mes cubierto"
-                : "Incluye el mes en curso"}
-          </p>
-        </div>
-
-        {deuda > 0 ? (
-          <Link
-            href="/portal/honorarios#pago"
-            className="portal-press flex items-center justify-center gap-1 h-11 rounded-xl bg-[var(--portal-navy)] text-white text-[15px] font-semibold hover:bg-[var(--portal-navy-hover)]"
-          >
-            Pagar ahora
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
+            <div>
+              <p className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">
+                Total por pagar
+              </p>
+              <p
+                className={`mt-1 text-[28px] font-bold tabular-nums leading-none tracking-tight ${
+                  total > 0
+                    ? "text-slate-900 dark:text-white"
+                    : "text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {total > 0 ? <PortalMontoAnimado value={total} /> : "$0"}
+              </p>
+            </div>
+            <span
+              className={`flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-white/10 text-slate-500 transition-transform ${
+                abierto ? "rotate-180" : ""
+              }`}
             >
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </Link>
-        ) : null}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </button>
 
-        {cargando || !contador ? null : (
-          <div className="flex items-center gap-3 pt-1">
+          {abierto ? (
+            <div className="border-t border-slate-100 dark:border-white/10 px-4 py-3 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                    Impuestos SAT
+                  </p>
+                  <p className="text-[12px] text-slate-500">
+                    {sat > 0 ? "Pendiente de pago" : "Sin saldo"}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">
+                    {fmtMxn(sat)}
+                  </p>
+                  {periodoFiscal && sat > 0 ? (
+                    <Link
+                      href={hrefDeclaraciones(periodoFiscal, "documentos-periodo")}
+                      className="text-[12px] font-semibold text-[#7c3aed]"
+                    >
+                      Ver
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                    Honorarios RDC
+                  </p>
+                  <p className="text-[12px] text-slate-500">
+                    {pagadoMes && rdc > 0
+                      ? "Mes cubierto · saldo adicional"
+                      : pagadoMes
+                        ? "Este mes cubierto"
+                        : rdc > 0
+                          ? "Incluye el mes en curso"
+                          : "Al corriente"}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">
+                    {fmtMxn(rdc)}
+                  </p>
+                  {rdc > 0 ? (
+                    <Link
+                      href="/portal/honorarios#pago"
+                      className="text-[12px] font-semibold text-[#7c3aed]"
+                    >
+                      Pagar
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {mostrarContador && !cargando && contador ? (
+        <section>
+          <h2 className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 mb-2.5 px-0.5">
+            Tu contador
+          </h2>
+          <div className="rounded-[18px] bg-white dark:bg-[#2c2c2e] shadow-[0_8px_24px_rgba(15,23,42,0.05)] px-3.5 py-3 flex items-center gap-3">
             {contador.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={contador.avatarUrl}
                 alt={contador.nombre}
-                className="w-12 h-12 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
+                className="h-11 w-11 rounded-full object-cover shrink-0"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-[var(--portal-navy)] text-white font-semibold text-sm flex items-center justify-center shrink-0">
+              <div
+                className="h-11 w-11 rounded-full text-white font-semibold text-sm flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "#7c3aed" }}
+              >
                 {iniciales}
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold text-slate-900 truncate">
+              <p className="text-[15px] font-semibold text-slate-900 dark:text-white truncate leading-tight">
                 {contador.nombre}
               </p>
-              <p className="text-[13px] text-slate-500 truncate">
+              <p className="text-[12px] font-medium text-slate-500 truncate">
                 {contador.cargo || "Tu contador"}
               </p>
             </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                className="portal-press flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+              >
+                <WhatsAppIcon />
+              </a>
+              <a
+                href={CONTACTO_PUBLICO.calendly.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Agendar"
+                className="portal-press flex h-10 w-10 items-center justify-center rounded-full bg-[#ebe9f5] text-[#1a164d] dark:bg-white/10 dark:text-white"
+              >
+                <CalendarIcon />
+              </a>
+            </div>
           </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-2">
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="portal-press inline-flex items-center justify-center gap-1.5 h-11 rounded-xl bg-emerald-50 text-emerald-700 text-[15px] font-semibold"
-          >
-            <WhatsAppIcon />
-            WhatsApp
-          </a>
-          <a
-            href={CONTACTO_PUBLICO.calendly.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="portal-press inline-flex items-center justify-center gap-1.5 h-11 rounded-xl bg-[var(--portal-navy-soft)] text-[var(--portal-navy)] text-[15px] font-semibold"
-          >
-            <CalendarIcon />
-            Agendar
-          </a>
-        </div>
-      </div>
-    </GroupedSection>
+        </section>
+      ) : null}
+    </div>
   );
 }

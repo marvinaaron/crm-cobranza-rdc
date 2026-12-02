@@ -7,6 +7,7 @@ import {
   actualizarClienteEnDb,
   leerCrmEstadoCompleto,
 } from "@/lib/supabase/crm-estado-db";
+import { esClaveEstadoMx } from "@/lib/estados-mx";
 
 /**
  * Perfil personal del cliente del portal. Vive en `user_metadata` del
@@ -15,6 +16,8 @@ import {
  */
 export type PerfilCliente = {
   nombre?: string;
+  /** Clave de ESTADOS_MX. Obligatoria al guardar. */
+  estado?: string;
   telefono?: string;
   notas?: string;
   avatarPath?: string;
@@ -27,6 +30,10 @@ function leerPerfil(user: { user_metadata?: unknown }): PerfilCliente {
   const m = (user.user_metadata as Record<string, unknown> | undefined) ?? {};
   return {
     nombre: typeof m.nombre === "string" ? m.nombre : undefined,
+    estado:
+      typeof m.estado === "string" && esClaveEstadoMx(m.estado)
+        ? m.estado
+        : undefined,
     telefono: typeof m.telefono === "string" ? m.telefono : undefined,
     notas: typeof m.notas === "string" ? m.notas : undefined,
     avatarPath:
@@ -111,9 +118,14 @@ export async function PUT(request: NextRequest) {
   };
 
   const previo = leerPerfil(user);
+  const estadoEnviado = limpiar(body.estado);
+  if (!estadoEnviado || !esClaveEstadoMx(estadoEnviado)) {
+    return NextResponse.json({ error: "Elige tu estado" }, { status: 400 });
+  }
   const nuevoMeta: PerfilCliente = {
     ...previo,
     nombre: limpiar(body.nombre),
+    estado: estadoEnviado,
     telefono: limpiar(body.telefono),
     notas: limpiar(body.notas),
     // avatarPath/avatarUrl no se tocan acá, eso es vía /foto

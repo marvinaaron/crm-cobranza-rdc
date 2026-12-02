@@ -17,6 +17,7 @@ export type PortalPerfilSnapshot = {
   rfc: string;
   perfil: {
     nombre?: string;
+    estado?: string;
     telefono?: string;
     notas?: string;
     avatarPath?: string;

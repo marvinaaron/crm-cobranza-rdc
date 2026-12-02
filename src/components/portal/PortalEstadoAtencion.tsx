@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Indicador "Portal activo" en el sidebar del portal del cliente.
+ * Indicador "Portal activo" en el hub de Ajustes del portal del cliente.
  *
  * Refleja si en este momento estamos dentro del horario de atención del
  * despacho (HORARIO_ATENCION, Lun–Vie). Si estamos abiertos: punto verde

@@ -11,13 +11,53 @@ import {
 
 type Estado = "cargando" | "no-soportado" | "denegado" | "inactivo" | "activo";
 
+async function mostrarNotificacionDePrueba() {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return { ok: false as const, razon: "no-soportado" as const };
+  }
+  let permiso = Notification.permission;
+  if (permiso === "default") {
+    permiso = await Notification.requestPermission();
+  }
+  if (permiso !== "granted") {
+    return { ok: false as const, razon: "denegado" as const };
+  }
+
+  const titulo = "RDC Contadores";
+  const opciones: NotificationOptions = {
+    body: "Así se ven tus avisos del portal.",
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    tag: "rdc-prueba",
+  };
+
+  try {
+    const reg = await registrarServiceWorker();
+    if (reg?.showNotification) {
+      await reg.showNotification(titulo, opciones);
+      return { ok: true as const };
+    }
+  } catch {
+    /* fallback abajo */
+  }
+
+  try {
+    // eslint-disable-next-line no-new
+    new Notification(titulo, opciones);
+    return { ok: true as const };
+  } catch {
+    return { ok: false as const, razon: "error" as const };
+  }
+}
+
 /**
- * Toggle para activar/desactivar notificaciones push en el portal del cliente.
- * Se puede usar en la pantalla de perfil del portal.
+ * Preferencias de notificaciones push del portal.
+ * Botones claros según estado + prueba visual.
  */
 export default function PushToggle() {
   const [estado, setEstado] = useState<Estado>("cargando");
   const [trabajando, setTrabajando] = useState(false);
+  const [probando, setProbando] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,17 +94,15 @@ export default function PushToggle() {
           ? "Notificaciones activadas en este dispositivo."
           : "Este dispositivo ya estaba suscrito."
       );
+    } else if (r.razon === "denegado") {
+      setEstado("denegado");
+      setMensaje(
+        "El navegador bloqueó las notificaciones. Actívalas en los permisos del sitio."
+      );
+    } else if (r.razon === "no-soportado") {
+      setEstado("no-soportado");
     } else {
-      if (r.razon === "denegado") {
-        setEstado("denegado");
-        setMensaje(
-          "El navegador bloqueó las notificaciones. Actívalas manualmente en los permisos del sitio."
-        );
-      } else if (r.razon === "no-soportado") {
-        setEstado("no-soportado");
-      } else {
-        setMensaje("No fue posible activar las notificaciones. Intenta de nuevo.");
-      }
+      setMensaje("No fue posible activar las notificaciones. Intenta de nuevo.");
     }
   };
 
@@ -81,80 +119,111 @@ export default function PushToggle() {
     }
   };
 
+  const handleProbar = async () => {
+    setProbando(true);
+    setMensaje(null);
+    const r = await mostrarNotificacionDePrueba();
+    setProbando(false);
+    if (r.ok) {
+      setMensaje("Listo: revisa la notificación de prueba.");
+    } else if (r.razon === "denegado") {
+      setMensaje("Primero activa las notificaciones para poder probarlas.");
+    } else if (r.razon === "no-soportado") {
+      setMensaje("Este navegador no muestra notificaciones.");
+    } else {
+      setMensaje("No se pudo mostrar la notificación de prueba.");
+    }
+  };
+
   if (estado === "cargando") {
-    return (
-      <div className="rounded-2xl ring-1 ring-slate-200 bg-white p-5">
-        <p className="text-sm text-slate-500">Cargando preferencias…</p>
-      </div>
-    );
+    return <p className="text-sm text-slate-500">Cargando preferencias…</p>;
   }
 
+  const activas = estado === "activo";
+
   return (
-    <div className="rounded-2xl ring-1 ring-slate-200 bg-white p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">
-            Notificaciones en tiempo real
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">
+            Notificaciones push
           </h3>
-          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-            Recibe avisos de facturas, pagos validados y vencimientos en tu
-            celular o computadora aunque no tengas el portal abierto.
+          <p className="text-[12px] font-medium text-slate-500 mt-1 leading-relaxed">
+            Avisos de facturas, pagos y vencimientos aunque no tengas el portal abierto.
           </p>
         </div>
         <span
-          className={`inline-flex h-2.5 w-2.5 rounded-full mt-1.5 ${
-            estado === "activo"
-              ? "bg-emerald-500"
+          className={`shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
+            activas
+              ? "bg-emerald-50 text-emerald-700"
               : estado === "denegado" || estado === "no-soportado"
-              ? "bg-rose-400"
-              : "bg-slate-300"
+                ? "bg-rose-50 text-rose-700"
+                : "bg-slate-100 text-slate-600"
           }`}
-          aria-hidden
-        />
+        >
+          {activas
+            ? "Activas"
+            : estado === "denegado"
+              ? "Bloqueadas"
+              : estado === "no-soportado"
+                ? "No disponible"
+                : "Inactivas"}
+        </span>
       </div>
 
       {mensaje ? (
         <p
-          className={`mt-3 text-xs ${
-            estado === "activo" ? "text-emerald-700" : "text-slate-600"
+          className={`text-xs font-semibold ${
+            activas || mensaje.startsWith("Listo")
+              ? "text-emerald-700"
+              : "text-slate-600"
           }`}
         >
           {mensaje}
         </p>
       ) : null}
 
-      <div className="mt-4">
-        {estado === "no-soportado" ? (
-          <p className="text-xs text-rose-700 leading-relaxed">
-            Este navegador no soporta notificaciones push. Te recomendamos usar Chrome,
-            Edge, Firefox o Safari recientes. En iPhone, instala el portal en la
-            pantalla de inicio para activarlas.
-          </p>
-        ) : estado === "denegado" ? (
-          <p className="text-xs text-rose-700 leading-relaxed">
-            Las notificaciones están bloqueadas para este sitio. Abre los permisos del
-            navegador y permite las notificaciones para volver a activarlas.
-          </p>
-        ) : estado === "activo" ? (
+      {estado === "no-soportado" ? (
+        <p className="text-xs text-rose-700 leading-relaxed">
+          Este navegador no soporta notificaciones push. En iPhone, instala el portal
+          en la pantalla de inicio.
+        </p>
+      ) : estado === "denegado" ? (
+        <p className="text-xs text-rose-700 leading-relaxed">
+          Las notificaciones están bloqueadas. Abre los permisos del navegador y
+          permite avisos para este sitio.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {activas ? (
+            <button
+              type="button"
+              disabled={trabajando || probando}
+              onClick={() => void handleDesactivar()}
+              className="w-full py-3 rounded-xl text-[14px] font-semibold ring-1 ring-slate-200 bg-white text-slate-700 disabled:opacity-50"
+            >
+              {trabajando ? "Desactivando…" : "Desactivar notificaciones"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={trabajando || probando}
+              onClick={() => void handleActivar()}
+              className="w-full py-3 rounded-xl text-[14px] font-semibold bg-[var(--portal-navy)] text-white disabled:opacity-50"
+            >
+              {trabajando ? "Activando…" : "Activar notificaciones"}
+            </button>
+          )}
           <button
             type="button"
-            disabled={trabajando}
-            onClick={handleDesactivar}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold ring-1 ring-slate-200 bg-white text-slate-700 hover:ring-slate-900 transition-colors disabled:opacity-50"
+            disabled={trabajando || probando || !activas}
+            onClick={() => void handleProbar()}
+            className="w-full py-3 rounded-xl text-[14px] font-semibold bg-[var(--portal-navy-soft)] text-[var(--portal-navy)] disabled:opacity-50"
           >
-            {trabajando ? "Desactivando…" : "Desactivar en este dispositivo"}
+            {probando ? "Enviando prueba…" : "Probar notificaciones"}
           </button>
-        ) : (
-          <button
-            type="button"
-            disabled={trabajando}
-            onClick={handleActivar}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--portal-navy)] text-white hover:bg-[var(--portal-navy-hover)] transition-colors disabled:opacity-50"
-          >
-            {trabajando ? "Activando…" : "Activar notificaciones"}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

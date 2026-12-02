@@ -19,6 +19,14 @@ import {
   portalMuestraEncargos,
   portalMuestraHonorarios,
 } from "@/lib/config-portal-cliente";
+import { CONTACTO_PUBLICO } from "@/lib/contacto-publico";
+import { usePortalContadorAsignado } from "@/components/portal/usePortalContadorAsignado";
+import { usePortalAuth } from "@/context/PortalAuthContext";
+import { usePortalPerfil } from "@/components/portal/PortalPerfilContext";
+import {
+  mensajeWhatsAppAlContador,
+  waLinkPortal,
+} from "@/lib/portal/whatsapp";
 
 const INDICATOR_W = 32;
 
@@ -145,33 +153,34 @@ const TABS: Tab[] = [
   },
 ];
 
-type AccionCentro = {
+type AccionHoja = {
   href: string;
   label: string;
+  desc: string;
   icon: ReactElement;
+  externo?: boolean;
   badge?: number;
-  circulo: string;
 };
 
-const IconPagoHonorarios = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="20" height="14" x="2" y="5" rx="2" />
-    <path d="M2 10h20" />
+const IconSubirDoc = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="17 8 12 3 7 8" />
+    <line x1="12" y1="3" x2="12" y2="15" />
   </svg>
 );
 
-const IconPagoImpuestos = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+const IconFactura = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
     <polyline points="14 2 14 8 20 8" />
-    <path d="M9 15l2 2 4-4" />
+    <path d="M8 13h8M8 17h5" />
   </svg>
 );
 
-const IconSolicitudes = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M9 11l3 3L22 4" />
-    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+const IconWhatsApp = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.4.5-.6.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.1-.6-1.5-.9-2.1-.2-.5-.5-.5-.6-.5h-.6c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2 0 1.3.9 2.5 1 2.7.1.2 1.7 2.7 4.3 3.8.6.3 1.1.4 1.4.5.6.2 1.2.2 1.6.1.5-.1 1.6-.6 1.8-1.3.2-.6.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z" />
   </svg>
 );
 
@@ -190,6 +199,9 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
   const gridRef = useRef<HTMLDivElement>(null);
   const [indicatorX, setIndicatorX] = useState(0);
   const [indicatorOn, setIndicatorOn] = useState(false);
+  const { contador } = usePortalContadorAsignado();
+  const { cliente: cliAuth } = usePortalAuth();
+  const { perfil } = usePortalPerfil();
 
   const tabs = TABS.filter((tab) => {
     if (!cliente) return true;
@@ -210,36 +222,50 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
   const badgeSolicitudes = badges["/portal/encargos"];
   const pendientesCentro = badgeSolicitudes?.count ?? 0;
 
-  const acciones: AccionCentro[] = [];
-  if (!cliente || portalMuestraHonorarios(cliente)) {
-    acciones.push({
-      href: "/portal/honorarios#comprobante",
-      label: "Subir pago honorarios",
-      icon: <IconPagoHonorarios />,
-      circulo: "bg-[var(--portal-navy)] text-white",
-    });
-  }
-  if (
-    !cliente ||
-    modoPortalCliente(cliente) === "completo" ||
-    portalMuestraDeclaracionAnual(cliente)
-  ) {
-    acciones.push({
-      href: "/portal/cumplimiento#comprobante",
-      label: "Subir pago impuestos",
-      icon: <IconPagoImpuestos />,
-      circulo: "bg-[var(--portal-ingresos,#06b6d4)] text-white",
-    });
-  }
+  const nombreCliente =
+    perfil?.perfil.nombre?.trim() ||
+    cliAuth?.razonSocial?.split(/[ ,]/)[0] ||
+    cliente?.razonSocial?.split(/[ ,]/)[0] ||
+    undefined;
+
+  const waContador =
+    waLinkPortal(
+      contador?.telefono,
+      mensajeWhatsAppAlContador({
+        nombreCliente,
+        nombreContador: contador?.nombre,
+      })
+    ) || CONTACTO_PUBLICO.whatsapp.url;
+
+  const acciones: AccionHoja[] = [
+    {
+      href:
+        !cliente || portalMuestraHonorarios(cliente)
+          ? "/portal/honorarios#comprobante"
+          : "/portal/cumplimiento#comprobante",
+      label: "Subir documento",
+      desc: "Comprobante o archivo a tu expediente",
+      icon: <IconSubirDoc />,
+    },
+  ];
   if (!cliente || portalMuestraEncargos(cliente)) {
     acciones.push({
       href: "/portal/encargos",
-      label: "Solicitudes",
-      icon: <IconSolicitudes />,
+      label: "Solicitar factura",
+      desc: "Pide una factura o trámite al despacho",
+      icon: <IconFactura />,
       badge: pendientesCentro,
-      circulo: "bg-[var(--portal-notas,#f5c518)] text-[var(--portal-navy)]",
     });
   }
+  acciones.push({
+    href: waContador,
+    label: "Escribir a mi contador",
+    desc: contador?.nombre
+      ? `WhatsApp con ${contador.nombre.split(/\s+/)[0]}`
+      : "Mensaje directo por WhatsApp",
+    icon: <IconWhatsApp />,
+    externo: true,
+  });
 
   const abrir = () => {
     setAbierto(true);
@@ -342,64 +368,79 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
   return (
     <>
       {abierto && (
-        <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true">
+        <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Acciones rápidas">
           <button
             type="button"
             aria-label="Cerrar acciones"
             onClick={cerrar}
-            className={`absolute inset-0 bg-slate-950/40 backdrop-blur-md transition-opacity duration-150 ${
+            className={`absolute inset-0 bg-slate-950/45 transition-opacity duration-200 ${
               visible ? "opacity-100" : "opacity-0"
             }`}
           />
           <div
-            className="absolute left-1/2"
-            style={{ bottom: "calc(118px + env(safe-area-inset-bottom))" }}
+            className={`absolute left-0 right-0 bottom-0 z-10 rounded-t-[22px] bg-white dark:bg-[#2c2c2e] shadow-[0_-12px_40px_rgba(15,23,42,0.18)] pb-[calc(18px+env(safe-area-inset-bottom))] transition-transform duration-200 ease-out ${
+              visible ? "translate-y-0" : "translate-y-full"
+            }`}
           >
-            {acciones.map((accion, i) => {
-              const N = acciones.length;
-              const spanDeg = N === 1 ? 0 : 108;
-              const startDeg = 90 + spanDeg / 2;
-              const ang =
-                ((startDeg - (N > 1 ? (spanDeg / (N - 1)) * i : 0)) * Math.PI) /
-                180;
-              const R = N === 1 ? 110 : 132;
-              const x = Math.cos(ang) * R;
-              const y = Math.sin(ang) * R;
-              const trans = visible
-                ? `translate(calc(-50% + ${x.toFixed(1)}px), calc(50% - ${y.toFixed(1)}px)) scale(1)`
-                : "translate(-50%, 50%) scale(0.3)";
-              return (
-                <Link
-                  key={accion.href}
-                  href={accion.href}
-                  aria-label={accion.label}
-                  title={accion.label}
-                  onClick={cerrar}
-                  className="absolute left-0 bottom-0 active:scale-95"
-                  style={{
-                    transform: trans,
-                    opacity: visible ? 1 : 0,
-                    transition:
-                      "transform 240ms cubic-bezier(0.2,0.9,0.3,1.2), opacity 160ms ease",
-                    transitionDelay: `${visible ? i * 22 : 0}ms`,
-                  }}
-                >
-                  <span
-                    className={`relative flex items-center justify-center w-12 h-12 rounded-full shadow-lg shadow-slate-900/20 ring-1 ring-[#d1d1d6]/55 ${accion.circulo}`}
-                  >
-                    {accion.icon}
-                  </span>
-                  {accion.badge && accion.badge > 0 ? (
-                    <span className="absolute -top-1.5 -right-1.5 z-10 min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-white">
-                      {accion.badge}
+            <div className="flex justify-center pt-2.5 pb-1">
+              <span className="h-1 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
+            </div>
+            <p className="px-5 pt-1 pb-3 text-[15px] font-bold text-slate-900 dark:text-white">
+              Acciones rápidas
+            </p>
+            <div className="px-3 space-y-1.5">
+              {acciones.map((accion) => {
+                const clase =
+                  "flex w-full items-center gap-3 rounded-[16px] px-3 py-3.5 text-left active:bg-slate-50 dark:active:bg-white/5";
+                const body = (
+                  <>
+                    <span
+                      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white"
+                      style={{ backgroundColor: "#1a164d" }}
+                    >
+                      {accion.icon}
+                      {accion.badge && accion.badge > 0 ? (
+                        <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#2c2c2e]">
+                          {accion.badge}
+                        </span>
+                      ) : null}
                     </span>
-                  ) : null}
-                  <span className="absolute left-1/2 top-full -translate-x-1/2 mt-1.5 w-[5.75rem] text-center text-[10px] font-semibold text-white leading-[1.15] drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-                    {accion.label}
-                  </span>
-                </Link>
-              );
-            })}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold text-slate-900 dark:text-white">
+                        {accion.label}
+                      </span>
+                      <span className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                        {accion.desc}
+                      </span>
+                    </span>
+                  </>
+                );
+                if (accion.externo) {
+                  return (
+                    <a
+                      key={accion.label}
+                      href={accion.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={cerrar}
+                      className={clase}
+                    >
+                      {body}
+                    </a>
+                  );
+                }
+                return (
+                  <Link
+                    key={accion.label}
+                    href={accion.href}
+                    onClick={cerrar}
+                    className={clase}
+                  >
+                    {body}
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
