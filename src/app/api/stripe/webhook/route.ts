@@ -61,7 +61,7 @@ async function filaDesdeSuscripcion(
 
 export async function POST(req: NextRequest) {
   const stripe = stripeEnPrueba();
-  const secreto = process.env.STRIPE_WEBHOOK_SECRET ?? "";
+  const secreto = (process.env.STRIPE_WEBHOOK_SECRET_TEST ?? "").trim();
   if (!stripe || !secreto) {
     return NextResponse.json(
       { error: "Webhook de prueba sin configurar." },
