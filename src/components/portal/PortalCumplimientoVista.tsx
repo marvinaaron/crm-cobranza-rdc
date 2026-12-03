@@ -804,9 +804,9 @@ function tonoObligacion(
 }
 
 const COLOR_TONO = {
-  pagado: "#2f9e6b",
-  vencido: "#c0392b",
-  porVencer: "#F28C28",
+  pagado: "var(--portal-ok, #2f9e6b)",
+  vencido: "var(--portal-danger, #c0392b)",
+  porVencer: "var(--portal-warn-ink, #F28C28)",
 } as const;
 
 function ImpuestosPeriodoDocumentos({

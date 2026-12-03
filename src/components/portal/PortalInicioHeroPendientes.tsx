@@ -285,7 +285,7 @@ function SlideCuerpo({ slide }: { slide: SlideHeroPendiente }) {
           </p>
         ) : null}
         <span
-          className="inline-flex h-8 items-center justify-center rounded-full bg-white px-3.5 text-[12px] font-bold"
+          className="rdc-hero-blanco inline-flex h-8 items-center justify-center rounded-full bg-white px-3.5 text-[12px] font-bold"
           style={{ color: "#1a164d" }}
         >
           {slide.cta}

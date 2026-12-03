@@ -248,7 +248,7 @@ export default function GraficoIngresosEgresos({
                   y1={tick.y}
                   x2={W - PAD.right}
                   y2={tick.y}
-                  stroke="#e2e8f0"
+                  stroke="var(--portal-chart, #e2e8f0)"
                   strokeWidth="1"
                 />
                 <text

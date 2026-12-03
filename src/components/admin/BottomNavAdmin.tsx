@@ -490,7 +490,7 @@ export default function BottomNavAdmin() {
       >
         <div
           ref={gridRef}
-          className="rdc-glass-nav relative pointer-events-auto mx-auto w-full max-w-[330px] grid grid-cols-5 items-center h-14 rounded-full px-1 bg-white border border-slate-200 dark:bg-[#242426] dark:border-transparent overflow-visible"
+          className="rdc-glass-nav relative pointer-events-auto mx-auto w-full max-w-[330px] grid grid-cols-5 items-center h-14 rounded-full px-1 bg-white border border-slate-200 dark:bg-[#1a1930] dark:border-[#2a2944] overflow-visible"
         >
           <span
             aria-hidden

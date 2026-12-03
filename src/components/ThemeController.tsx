@@ -6,7 +6,7 @@ import { esRutaAdmin } from "@/lib/auth/rutas";
 
 export type RdcTheme = "light" | "dark" | "auto";
 
-/** Preferencia de tema del portal del cliente (default claro). */
+/** Preferencia de tema del portal del cliente (default: el del celular). */
 export const RDC_THEME_KEY = "rdc-theme";
 /** Preferencia de tema del CRM admin (default automático = sigue al SO). */
 export const RDC_THEME_KEY_ADMIN = "rdc-theme-admin";
@@ -32,14 +32,14 @@ function osPrefiereDark(): boolean {
 
 /**
  * Qué preferencia manda según la ruta:
- *  - Portal del cliente → key propia, default claro.
+ *  - Portal del cliente → key propia, default automático (sigue al celular).
  *  - CRM admin → key propia, default automático (conserva el comportamiento
  *    histórico de seguir al sistema operativo hasta que el admin elija).
  *  - Sitio público → siempre sigue al sistema operativo (sin toggle).
  */
 function areaDeRuta(pathname: string): { key: string; def: RdcTheme } | null {
   if (pathname.startsWith("/portal")) {
-    return { key: RDC_THEME_KEY, def: "light" };
+    return { key: RDC_THEME_KEY, def: "auto" };
   }
   if (esRutaAdmin(pathname)) {
     return { key: RDC_THEME_KEY_ADMIN, def: "auto" };
@@ -62,7 +62,7 @@ function aplicarDark(pathname: string) {
   const area = areaDeRuta(pathname);
   if (!area) return;
   const metas = document.querySelectorAll('meta[name="theme-color"]');
-  const color = dark ? "#242426" : "#ffffff";
+  const color = dark ? "#0f0e1a" : "#ffffff";
   metas.forEach((meta) => {
     meta.setAttribute("content", color);
   });

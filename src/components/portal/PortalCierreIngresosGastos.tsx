@@ -388,7 +388,7 @@ export default function PortalCierreIngresosGastos({
                 y1={PAD.top}
                 x2={chart.pts[hoverMes].x}
                 y2={H - PAD.bottom}
-                stroke="#cbd5e1"
+                stroke="var(--portal-chart, #cbd5e1)"
                 strokeWidth={1}
                 strokeDasharray="3 3"
                 opacity={0.6}

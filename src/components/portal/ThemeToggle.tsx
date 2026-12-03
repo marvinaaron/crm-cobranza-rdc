@@ -28,7 +28,7 @@ type Props = {
 
 export default function ThemeToggle({
   storageKey = RDC_THEME_KEY,
-  defaultTema = "light",
+  defaultTema = "auto",
 }: Props) {
   const [tema, setTema] = useState<RdcTheme>(defaultTema);
 

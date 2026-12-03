@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { RUTA_LOGIN_ADMIN, esRutaAdmin } from "@/lib/auth/rutas";
 
-export const THEME_INIT_SCRIPT = `(function(){try{var p=location.pathname||"";var os=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var dark;if(p.indexOf("/portal")===0){var t=null;try{t=localStorage.getItem("rdc-theme");}catch(e){}if(t!=="dark"&&t!=="auto"&&t!=="light"){t="light";}dark=(t==="dark")||(t==="auto"&&os);}else{dark=os;}document.documentElement.classList.toggle("dark",!!dark);}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var p=location.pathname||"";var os=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var dark;if(p.indexOf("/portal")===0){var t=null;try{t=localStorage.getItem("rdc-theme");}catch(e){}if(t!=="dark"&&t!=="auto"&&t!=="light"){t="auto";}dark=(t==="dark")||(t==="auto"&&os);}else{dark=os;}document.documentElement.classList.toggle("dark",!!dark);}catch(e){}})();`;
 
 export const THEME_INIT_SCRIPT_ADMIN = `(function(){try{var os=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var t=null;try{t=localStorage.getItem("rdc-theme-admin");}catch(e){}if(t!=="dark"&&t!=="auto"&&t!=="light"){t="auto";}var dark=(t==="dark")||(t==="auto"&&os);document.documentElement.classList.toggle("dark",!!dark);}catch(e){}})();`;
 

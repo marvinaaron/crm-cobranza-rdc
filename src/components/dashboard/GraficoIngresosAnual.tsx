@@ -390,7 +390,7 @@ export default function GraficoIngresosAnual({
                   y1={tick.y}
                   x2={W - PAD.right}
                   y2={tick.y}
-                  stroke="#f1f5f9"
+                  stroke="var(--portal-chart, #f1f5f9)"
                   strokeWidth={1}
                 />
                 <text
@@ -408,7 +408,7 @@ export default function GraficoIngresosAnual({
             <path
               d={chart.lineaAnterior}
               fill="none"
-              stroke="#cbd5e1"
+              stroke="var(--portal-chart, #cbd5e1)"
               strokeWidth={1.5}
               strokeLinecap="round"
               opacity={0.6}
@@ -528,7 +528,7 @@ export default function GraficoIngresosAnual({
                 y1={PAD.top}
                 x2={chart.cobradoPts[hoverMes].x}
                 y2={H - PAD.bottom}
-                stroke="#cbd5e1"
+                stroke="var(--portal-chart, #cbd5e1)"
                 strokeWidth={1}
                 strokeDasharray="3 3"
                 opacity={0.6}

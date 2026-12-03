@@ -477,7 +477,7 @@ export default function PortalPendientesSheet({
             <p
               className="mt-2 text-[13px] font-medium"
               style={{
-                color: vencido ? PORTAL_URGENCIA.danger : "#6b6b80",
+                color: vencido ? PORTAL_URGENCIA.danger : "var(--portal-soft-ink, #6b6b80)",
               }}
             >
               {estadoTxt}
@@ -553,15 +553,15 @@ export default function PortalPendientesSheet({
                   id: "pendientes" as const,
                   label: "Pendientes",
                   n: nPendientes,
-                  color: "#1a164d",
-                  bg: "#f0f0f7",
+                  color: "var(--portal-ink, #1a164d)",
+                  bg: "var(--portal-icon-circle, #f0f0f7)",
                 },
                 {
                   id: "vencidos" as const,
                   label: "Vencidos",
                   n: nVencidos,
-                  color: "#c0392b",
-                  bg: "#fff1f0",
+                  color: "var(--portal-danger, #c0392b)",
+                  bg: "var(--portal-danger-soft, #fff1f0)",
                 },
                 {
                   id: "porVencer" as const,

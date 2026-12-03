@@ -112,11 +112,14 @@ function AdeudoCard({
           ? `Vence ${cuando}`
           : "Vence"
         : null;
-  const colorLinea = estado === "vencido" ? "#c0392b" : "#F28C28";
+  const colorLinea =
+    estado === "vencido"
+      ? "var(--portal-danger, #c0392b)"
+      : "var(--portal-warn-ink, #F28C28)";
   const tonoIcono =
     icono === "doc"
-      ? { fondo: "#f0f0f7", tinta: "#1a164d" }
-      : { fondo: "#E0F7FA", tinta: "#0891B2" };
+      ? { fondo: "var(--portal-icon-circle, #f0f0f7)", tinta: "var(--portal-icon-ink, #1a164d)" }
+      : { fondo: "var(--portal-icon-circle, #E0F7FA)", tinta: "#0891B2" };
 
   const body = (
     <>

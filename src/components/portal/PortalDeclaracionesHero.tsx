@@ -356,7 +356,7 @@ function HeroListo({
         </div>
         <div className="flex shrink-0 flex-col items-center gap-2">
           {vencida ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1a164d]">
+            <span className="rdc-hero-blanco inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1a164d]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#c0392b]" aria-hidden />
               Vencida
             </span>
@@ -369,7 +369,7 @@ function HeroListo({
       <button
         type="button"
         onClick={onSubir}
-        className={`${CLASE_PULSO} mt-4 flex h-[54px] w-full items-center justify-center rounded-[14px] bg-white text-[15px] font-semibold text-[#1a164d]`}
+        className={`${CLASE_PULSO} rdc-hero-blanco mt-4 flex h-[54px] w-full items-center justify-center rounded-[14px] bg-white text-[15px] font-semibold text-[#1a164d]`}
       >
         Subir comprobante
       </button>

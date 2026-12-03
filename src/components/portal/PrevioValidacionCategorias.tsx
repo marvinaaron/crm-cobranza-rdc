@@ -171,9 +171,9 @@ export default function PrevioValidacionCategorias({
 }
 
 const TONO_TOTAL = {
-  vencido: { fondo: "#fff1f0", tinta: "#c0392b" },
-  porVencer: { fondo: "#FFF4E8", tinta: "#F28C28" },
-  pagado: { fondo: "#e9f7ef", tinta: "#2f9e6b" },
+  vencido: { fondo: "var(--portal-danger-soft, #fff1f0)", tinta: "var(--portal-danger, #c0392b)" },
+  porVencer: { fondo: "var(--portal-warn-soft, #FFF4E8)", tinta: "var(--portal-warn-ink, #F28C28)" },
+  pagado: { fondo: "var(--portal-ok-pill, #e9f7ef)", tinta: "var(--portal-ok, #2f9e6b)" },
 } as const;
 
 function desgloseSat(registro: RegistroCumplimiento) {

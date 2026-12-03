@@ -116,7 +116,7 @@ export default function PortalHonorariosHero({
             <button
               type="button"
               onClick={onPagar}
-              className="relative mt-4 flex h-[54px] w-full items-center justify-center overflow-hidden rounded-[14px] bg-white text-[15px] font-semibold text-[#1a164d] transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1.4)] active:scale-[0.96]"
+              className="rdc-hero-blanco relative mt-4 flex h-[54px] w-full items-center justify-center overflow-hidden rounded-[14px] bg-white text-[15px] font-semibold text-[#1a164d] transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1.4)] active:scale-[0.96]"
             >
               <span>Pagar ahora</span>
               <Flecha />

@@ -103,7 +103,7 @@ export default function PortalBottomSheet({
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex h-[min(94dvh,100%)] w-full flex-col overflow-hidden rounded-t-[1.5rem] bg-[#ffffff] dark:bg-[#1c1c1e] shadow-[0_-20px_60px_rgba(15,23,42,0.18)]"
+        className="rdc-portal rdc-sheet-up relative flex h-[min(94dvh,100%)] w-full flex-col overflow-hidden rounded-t-[1.5rem] bg-[var(--portal-sheet,#ffffff)] shadow-[0_-20px_60px_rgba(15,23,42,0.18)]"
         style={{
           transform: `translateY(${traduccion}px)`,
           transition:
@@ -111,7 +111,7 @@ export default function PortalBottomSheet({
               ? "none"
               : "transform 280ms cubic-bezier(0.32, 0.72, 0, 1)",
           paddingBottom: "env(safe-area-inset-bottom)",
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--portal-sheet, #ffffff)",
         }}
       >
         <div
@@ -123,7 +123,7 @@ export default function PortalBottomSheet({
           <div className="flex justify-center" aria-hidden>
             <span
               className="mt-2 mb-3 h-1 w-9 rounded-sm"
-              style={{ backgroundColor: "#d6d6e0" }}
+              style={{ backgroundColor: "var(--portal-handle, #d6d6e0)" }}
             />
           </div>
           <div

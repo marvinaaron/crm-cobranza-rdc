@@ -125,7 +125,7 @@ function FilaAviso({
               target="_blank"
               rel="noopener noreferrer"
               className="portal-press inline-flex items-center justify-center h-9 px-3.5 rounded-xl text-[13px] font-semibold text-white"
-              style={{ backgroundColor: "#1a164d" }}
+              style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
             >
               {accion.cta}
             </a>
@@ -133,7 +133,7 @@ function FilaAviso({
             <Link
               href={hrefPrincipal}
               className="portal-press inline-flex items-center justify-center h-9 px-3.5 rounded-xl text-[13px] font-semibold text-white"
-              style={{ backgroundColor: "#1a164d" }}
+              style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
             >
               {accion.cta}
             </Link>

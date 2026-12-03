@@ -18,10 +18,10 @@ type Props = {
 type RangoId = "1" | "3" | "6" | "fiscal";
 
 const LS_KEY = "rdc.portal.fechas.rango";
-const VERDE = "#2f9e6b";
-const ROJO = "#c0392b";
-const AMBAR = "#F28C28";
-const NAVY = "#1a164d";
+const VERDE = "var(--portal-ok, #2f9e6b)";
+const ROJO = "var(--portal-danger, #c0392b)";
+const AMBAR = "var(--portal-warn-ink, #F28C28)";
+const NAVY = "var(--portal-btn, #1a164d)";
 const CARD = 160;
 const GAP = 8;
 

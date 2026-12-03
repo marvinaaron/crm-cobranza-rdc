@@ -128,7 +128,7 @@ export default function GraficoNuevosClientes({ clientes, anio }: Props) {
                 y1={tick.y}
                 x2={W - PAD.right}
                 y2={tick.y}
-                stroke="#f1f5f9"
+                stroke="var(--portal-chart, #f1f5f9)"
                 strokeWidth={1}
               />
               <text

@@ -98,7 +98,7 @@ export default function PortalResumenAnioBarras({
               href={pagarHref}
               onClick={onPagar}
               className="shrink-0 rounded-xl px-3.5 py-2 text-[13px] font-semibold text-white"
-              style={{ backgroundColor: "#1a164d" }}
+              style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
             >
               {pagarLabel}
             </Link>

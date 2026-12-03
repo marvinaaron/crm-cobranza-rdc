@@ -14,7 +14,7 @@ import { IconoMarcaRed } from "@/components/publico/redes-marca";
 
 const INSTAGRAM_URL = "https://www.instagram.com/rdccontadores/";
 
-const VERDE = "#2f9e6b";
+const VERDE = "var(--portal-ok, #2f9e6b)";
 const GRIS = "#9a9aae";
 const NAVY = "#1a164d";
 
@@ -130,7 +130,7 @@ export default function PortalInicioContadorCard() {
             </p>
             <p
               className="mt-0.5 text-[12px] font-medium leading-tight"
-              style={{ color: disponible ? VERDE : "#6b6b80" }}
+              style={{ color: disponible ? VERDE : "var(--portal-soft-ink, #6b6b80)" }}
             >
               {disponible
                 ? "Disponible · responde en menos de 2 h"

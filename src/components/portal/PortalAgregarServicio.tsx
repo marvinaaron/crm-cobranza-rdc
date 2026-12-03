@@ -44,7 +44,7 @@ const PERSONAL: Opcion[] = [
     descripcion: "Lista de raya (semanal, quincenal o mensual), cálculo y CFDI de nómina",
     Icono: Wallet,
     color: "#2563eb",
-    fondo: "#e8f0fe",
+    fondo: "var(--portal-icon-circle, #e8f0fe)",
   },
   {
     id: "imss",
@@ -52,7 +52,7 @@ const PERSONAL: Opcion[] = [
     descripcion: "Altas y bajas en IDSE, modificaciones de salario y créditos Infonavit",
     Icono: Users,
     color: "#2f9e6b",
-    fondo: "#e9f7ef",
+    fondo: "var(--portal-icon-circle, #e9f7ef)",
   },
   {
     id: "sua",
@@ -60,7 +60,7 @@ const PERSONAL: Opcion[] = [
     descripcion: "Conciliación SUA vs IDSE, movimientos manuales, EMA/EBA y SIPARE al corriente",
     Icono: ListChecks,
     color: "#2f9e6b",
-    fondo: "#e9f7ef",
+    fondo: "var(--portal-icon-circle, #e9f7ef)",
   },
 ];
 
@@ -71,7 +71,7 @@ const IMPUESTOS: Opcion[] = [
     descripcion: "Cálculo y entero del impuesto sobre nómina de tu estado",
     Icono: Percent,
     color: "#d6336c",
-    fondo: "#fdecf2",
+    fondo: "var(--portal-icon-circle, #fdecf2)",
   },
   {
     id: "facturacion",
@@ -79,7 +79,7 @@ const IMPUESTOS: Opcion[] = [
     descripcion: "Emisión, timbrado y control de CFDI; soporte para que factures sin errores",
     Icono: FileText,
     color: "#d6336c",
-    fondo: "#fdecf2",
+    fondo: "var(--portal-icon-circle, #fdecf2)",
   },
   {
     id: "anual",
@@ -87,7 +87,7 @@ const IMPUESTOS: Opcion[] = [
     descripcion: "Anual de PF o PM: integración de ingresos, deducciones y saldos a favor",
     Icono: Calendar,
     color: "#7c3aed",
-    fondo: "#f1ecfe",
+    fondo: "var(--portal-icon-circle, #f1ecfe)",
   },
   {
     id: "otro",
@@ -95,7 +95,7 @@ const IMPUESTOS: Opcion[] = [
     descripcion: "Si no está en la lista, cuéntanos qué necesitas",
     Icono: Plus,
     color: "#6b6b85",
-    fondo: "#f0f0f5",
+    fondo: "var(--portal-icon-circle, #f0f0f5)",
   },
 ];
 

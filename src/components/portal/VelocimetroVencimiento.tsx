@@ -30,10 +30,10 @@ type Tono = "navy" | "amarillo" | "naranja" | "rojo" | "hecho";
 
 const COLOR: Record<Tono, { stroke: string; texto: string }> = {
   navy: { stroke: "var(--portal-navy, #1a164d)", texto: "text-[var(--portal-navy)]" },
-  amarillo: { stroke: "#F28C28", texto: "text-[#F28C28]" },
-  naranja: { stroke: "#F28C28", texto: "text-[#F28C28]" },
-  rojo: { stroke: "#c0392b", texto: "text-[#c0392b]" },
-  hecho: { stroke: "#2f9e6b", texto: "text-[#2f9e6b]" },
+  amarillo: { stroke: "var(--portal-warn-ink, #F28C28)", texto: "text-[#F28C28]" },
+  naranja: { stroke: "var(--portal-warn-ink, #F28C28)", texto: "text-[#F28C28]" },
+  rojo: { stroke: "var(--portal-danger, #c0392b)", texto: "text-[#c0392b]" },
+  hecho: { stroke: "var(--portal-ok, #2f9e6b)", texto: "text-[#2f9e6b]" },
 };
 
 function tonoDeDias(dias: number | null, pagado: boolean): Tono {

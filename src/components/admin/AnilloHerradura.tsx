@@ -17,7 +17,7 @@ export type AnilloVista = {
 };
 
 const COLOR_ANILLO: Record<TonoAnilloInicio, { stroke: string; texto: string }> = {
-  navy: { stroke: "#1a164d", texto: "text-[var(--portal-navy,#1a164d)]" },
+  navy: { stroke: "var(--portal-navy, #1a164d)", texto: "text-[var(--portal-navy,#1a164d)]" },
   emerald: { stroke: "#10b981", texto: "text-emerald-600" },
   amber: { stroke: "#eab308", texto: "text-yellow-600" },
   rose: { stroke: "#ef4444", texto: "text-red-500" },

@@ -535,11 +535,11 @@ function plazoFechaLimite(fechaPago: string) {
   const unidad = dias === 1 ? "día" : "días";
   const base = { mes: meses[hoy.getMonth()], dia, progreso };
   if (diff < 0) {
-    return { ...base, color: "#c0392b", texto: `Venció hace ${dias} ${unidad}` };
+    return { ...base, color: "var(--portal-danger, #c0392b)", texto: `Venció hace ${dias} ${unidad}` };
   }
   return {
     ...base,
-    color: diff > 5 ? "#2f9e6b" : "#F28C28",
+    color: diff > 5 ? "var(--portal-ok, #2f9e6b)" : "var(--portal-warn-ink, #F28C28)",
     texto: diff === 0 ? "Vence hoy" : diff === 1 ? "Falta 1 día" : `Faltan ${diff} días`,
   };
 }
@@ -561,7 +561,7 @@ function CardTuPlan({ cliente }: { cliente: Cliente }) {
           stroke={6}
           value={Math.round(plazo.progreso * 100)}
           color={plazo.color}
-          trackColor="#eef0f4"
+          trackColor="var(--portal-gauge, #eef0f4)"
           arc="gauge"
           durationMs={800}
           aria-label={`${plazo.dia} ${plazo.mes}`}

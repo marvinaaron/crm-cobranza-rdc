@@ -184,6 +184,12 @@ html.dark .rdc-admin {
   --admin-sidebar-hover: var(--rdc-dark-card);
   --admin-sidebar-active: var(--rdc-dark-fill);
   --admin-sidebar-line: var(--rdc-dark-line);
+  --portal-navy: #7c3aed;
+  --portal-surface: #0f0e1a;
+  --portal-card: #1a1930;
+  --portal-ink: #f2f2f7;
+  --portal-gauge: #2a2944;
+  --portal-chart: #2a2944;
 }
 
 /*
@@ -404,18 +410,18 @@ html.dark .rdc-admin {
 
 html.dark {
   color-scheme: dark;
-  --rdc-dark-canvas: #1c1c1e;
-  --rdc-dark-card: #333336;
-  --rdc-dark-chrome: #242426;
-  --rdc-dark-fill: #3c3c3e;
-  --rdc-dark-press: #3c3c3e;
-  --rdc-dark-pill-track: #2c2c2e;
-  --rdc-dark-pill-thumb: #636366;
-  --rdc-dark-line: rgba(84, 84, 88, 0.45);
-  --rdc-dark-label: #f5f5f7;
-  --rdc-dark-muted: rgba(235, 235, 245, 0.6);
-  --rdc-dark-faint: rgba(235, 235, 245, 0.38);
-  --rdc-ring-track: #636366;
+  --rdc-dark-canvas: #0f0e1a;
+  --rdc-dark-card: #1a1930;
+  --rdc-dark-chrome: #0f0e1a;
+  --rdc-dark-fill: #26254a;
+  --rdc-dark-press: #2a2944;
+  --rdc-dark-pill-track: #22213a;
+  --rdc-dark-pill-thumb: #2f2e4a;
+  --rdc-dark-line: #2a2944;
+  --rdc-dark-label: #f2f2f7;
+  --rdc-dark-muted: #a0a0b8;
+  --rdc-dark-faint: #6e6e88;
+  --rdc-ring-track: #2a2944;
 }
 
 html.dark body {
@@ -486,6 +492,16 @@ html.dark body {
   --portal-ingresos: #06b6d4;
   --portal-notas: #f5c518;
   --rdc-sheet-radius: 1.75rem;
+  --portal-line: #eef0f4;
+  --portal-btn: #1a164d;
+  --portal-icon-well: #ebe9f5;
+  --portal-icon-ink: #1a164d;
+  --portal-sheet: #ffffff;
+  --portal-knockout: #f2f2f7;
+  --portal-handle: #d6d6e0;
+  --portal-gauge: #eef0f4;
+  --portal-input: #ffffff;
+  --portal-input-border: #eef0f4;
 }
 
 /* Ítem activo del sidebar desktop */
@@ -495,23 +511,42 @@ html.dark body {
   box-shadow: inset 3px 0 0 var(--portal-navy);
 }
 html.dark .rdc-portal {
-  --portal-surface: var(--rdc-dark-canvas);
-  --portal-card: #2c2c2e;
-  --portal-border: rgba(255, 255, 255, 0.1);
-  --portal-track: rgba(255, 255, 255, 0.12);
-  --portal-icon-btn: rgba(255, 255, 255, 0.08);
-  --portal-navy: #d1d1d6;
-  --portal-navy-hover: #e5e5ea;
-  --portal-navy-soft: rgba(255, 255, 255, 0.06);
-  --portal-navy-muted: rgba(255, 255, 255, 0.1);
-  --portal-navy-border: var(--rdc-dark-line);
-  --portal-ink: #f5f5f7;
-  --portal-ink-muted: var(--rdc-dark-muted);
-  --portal-text-secondary: #98989f;
-  --portal-danger-soft: rgba(192, 57, 43, 0.18);
-  --portal-warn-soft: rgba(242, 140, 40, 0.18);
-  --portal-ok-soft: rgba(47, 158, 107, 0.18);
-  --portal-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --portal-surface: #0f0e1a;
+  --portal-card: #1a1930;
+  --portal-border: #2a2944;
+  --portal-line: #2a2944;
+  --portal-track: #2a2944;
+  --portal-gauge: #2a2944;
+  --portal-icon-btn: #26254a;
+  --portal-icon-well: #26254a;
+  --portal-icon-ink: #a0a0b8;
+  --portal-navy: #7c3aed;
+  --portal-navy-hover: #6d28d9;
+  --portal-btn: #7c3aed;
+  --portal-navy-soft: rgba(124, 58, 237, 0.16);
+  --portal-navy-muted: rgba(124, 58, 237, 0.22);
+  --portal-navy-border: #2a2944;
+  --portal-ink: #f2f2f7;
+  --portal-ink-muted: #a0a0b8;
+  --portal-text-secondary: #a0a0b8;
+  --portal-danger: #ff6b81;
+  --portal-danger-soft: #3a1820;
+  --portal-warn: #F5A55A;
+  --portal-warn-soft: #3a2614;
+  --portal-warn-ink: #F5A55A;
+  --portal-ok: #4fd394;
+  --portal-ok-soft: #16352a;
+  --portal-sheet: #1a1930;
+  --portal-knockout: #1a1930;
+  --portal-handle: #2a2944;
+  --portal-icon-circle: #26254a;
+  --portal-soft-ink: #a0a0b8;
+  --portal-ok-pill: #16352a;
+  --portal-step-line: #2a2944;
+  --portal-input: #22213a;
+  --portal-input-border: #2f2e4a;
+  --portal-chart: #2a2944;
+  --portal-shadow-card: 0 1px 3px rgba(26, 22, 77, 0.06);
 }
 
 html.dark .rdc-portal .portal-sidebar-link-active {
@@ -529,8 +564,8 @@ html.dark .rdc-portal .portal-sidebar-link-active {
 }
 html.dark .rdc-portal .rdc-card {
   background: var(--rdc-dark-card);
-  border: none;
-  box-shadow: none;
+  border: 1px solid #2a2944;
+  box-shadow: 0 1px 3px rgba(26, 22, 77, 0.06);
 }
 
 .rdc-portal .portal-btn-primary {
@@ -551,11 +586,11 @@ html.dark .rdc-portal .rdc-card {
   background-color: #231f55;
 }
 html.dark .rdc-doc-accion {
-  background-color: #d1d1d6;
-  color: #1c1c1e;
+  background-color: #7c3aed;
+  color: #fff;
 }
 html.dark .rdc-doc-accion:hover:not(:disabled) {
-  background-color: #e5e5ea;
+  background-color: #6d28d9;
 }
 
 /* ============================================================
@@ -783,7 +818,7 @@ html.dark
 html.dark
   :is(.rdc-portal, .rdc-admin)
   :is(.border-slate-100, .border-slate-200, .border-slate-50) {
-  border-color: transparent;
+  border-color: #2a2944;
 }
 html.dark
   :is(.rdc-portal, .rdc-admin)
@@ -813,7 +848,7 @@ html.dark
     [class~="bg-rose-50"], [class*="bg-rose-50/"],
     [class~="bg-pink-50"], [class*="bg-pink-50/"],
     [class~="bg-orange-50"], [class*="bg-orange-50/"]
-  ):not(.rdc-card):not(.rdc-glass-alert-orange):not(.rdc-glass-alert-red):not(.rdc-chip):not(.rdc-glass-nav):not(.rdc-glass-sheet):not(.rdc-glass-header) {
+  ):not(.rdc-card):not(.rdc-hero-blanco):not(.rdc-glass-alert-orange):not(.rdc-glass-alert-red):not(.rdc-chip):not(.rdc-glass-nav):not(.rdc-glass-sheet):not(.rdc-glass-header) {
   background-color: var(--rdc-dark-card);
 }
 html.dark
@@ -930,9 +965,8 @@ html.dark
     [class~="ring-rose-100"],
     [class~="ring-rose-200"]
   ) {
-  border-color: transparent;
-  --tw-ring-color: transparent;
-  --tw-ring-shadow: 0 0 #0000;
+  border-color: #2a2944;
+  --tw-ring-color: #2a2944;
 }
 
 html.dark
@@ -1082,11 +1116,15 @@ html.dark select.rdc-select {
 
 /* Chrome admin = gris sólido de recuadro Revolut. Portal igual. */
 html.dark body.rdc-admin :is(.rdc-app-chrome, .rdc-admin-header) {
-  background-color: var(--rdc-dark-chrome) !important;
+  background-color: rgb(15 14 26 / 0.85) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   box-shadow: none;
 }
 html.dark .rdc-portal :is(.rdc-app-chrome):not([data-inicio-over-hero="1"]) {
-  background-color: var(--rdc-dark-chrome) !important;
+  background-color: rgb(15 14 26 / 0.85) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
   box-shadow: none;
 }
 html.dark .rdc-portal :is(.rdc-app-chrome)[data-inicio-over-hero="1"] {
@@ -1104,33 +1142,39 @@ html.dark .rdc-portal :is(.rdc-app-chrome)[data-inicio-over-hero="1"] {
   -webkit-backdrop-filter: none !important;
 }
 html.dark .rdc-portal .rdc-bottom-nav {
-  background-color: var(--rdc-dark-chrome) !important;
+  background-color: #1a1930 !important;
   box-shadow: none;
 }
 
-/* Portal oscuro: el navy de marca se lee como gris; los rellenos
-   (botones, checks) van a fill para no quedar blanco sobre blanco. */
-html.dark .rdc-portal .portal-btn-primary,
-html.dark .rdc-portal [class*="bg-[var(--portal-navy)]"],
-html.dark .rdc-portal [class*="bg-[var(--portal-navy,#"],
-html.dark .rdc-portal [class*="bg-[#1a164d]"] {
-  background-color: var(--rdc-dark-fill) !important;
+/* Botones navy → morado. El texto navy pasa al texto principal.
+   Los botones blancos del hero conservan blanco y navy. */
+html.dark :is(.rdc-portal, .rdc-admin) .portal-btn-primary,
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#1a164d]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class*="bg-[var(--portal-navy)]"] {
+  background-color: #7c3aed !important;
+  color: #fff;
 }
-html.dark .rdc-portal .portal-btn-primary:hover:not(:disabled),
-html.dark .rdc-portal [class*="hover:bg-[var(--portal-navy-hover)]"]:hover,
-html.dark .rdc-portal [class*="hover:bg-[#15123f]"]:hover,
-html.dark .rdc-portal [class*="hover:bg-[#231f55]"]:hover {
-  background-color: var(--rdc-dark-press) !important;
+html.dark :is(.rdc-portal, .rdc-admin) .portal-btn-primary:hover:not(:disabled),
+html.dark :is(.rdc-portal, .rdc-admin) [class*="hover:bg-[var(--portal-navy-hover)]"]:hover,
+html.dark :is(.rdc-portal, .rdc-admin) [class*="hover:bg-[#15123f]"]:hover,
+html.dark :is(.rdc-portal, .rdc-admin) [class*="hover:bg-[#231f55]"]:hover,
+html.dark :is(.rdc-portal, .rdc-admin) [class*="hover:bg-[#2a2460]"]:hover {
+  background-color: #6d28d9 !important;
 }
-html.dark .rdc-portal [class*="from-[var(--portal-navy)]"] {
+html.dark :is(.rdc-portal, .rdc-admin) [class*="from-[var(--portal-navy)]"] {
   background-image: none;
-  background-color: var(--rdc-dark-fill) !important;
+  background-color: #7c3aed !important;
 }
-html.dark .rdc-portal [class*="border-[#1a164d]"] {
-  border-color: #d1d1d6 !important;
+html.dark :is(.rdc-portal, .rdc-admin) [class*="border-[#1a164d]"] {
+  border-color: #7c3aed !important;
 }
-html.dark .rdc-portal [class*="text-[#1a164d]"] {
-  color: #d1d1d6 !important;
+html.dark :is(.rdc-portal, .rdc-admin) [class*="text-[#1a164d]"] {
+  color: #f2f2f7 !important;
+}
+html.dark .rdc-portal .rdc-hero-blanco,
+html.dark .rdc-portal .rdc-hero-blanco[class*="text-[#1a164d]"] {
+  background-color: #ffffff !important;
+  color: #1a164d !important;
 }
 html.dark .rdc-portal .rdc-ios-pill {
   background-color: var(--rdc-dark-pill-track) !important;
@@ -1144,9 +1188,160 @@ html.dark .rdc-portal .rdc-check-on {
   color: #e5e5ea;
 }
 html.dark .rdc-portal .rdc-portal-fab {
-  background-color: #ffffff !important;
-  color: #1c1c1e !important;
-  --tw-ring-color: var(--rdc-dark-chrome);
+  background-color: #7c3aed !important;
+  color: #ffffff !important;
+  --tw-ring-color: #1a1930;
+}
+
+/* Hex fijos del portal y del admin → paleta oscura.
+   El modo claro no usa este bloque. */
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#f5f5f9]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#f2f2f7]"] {
+  background-color: #0f0e1a !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="border-[#eef0f4]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="border-[#eeeef3]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="divide-[#eef0f4]"] {
+  border-color: #2a2944 !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#e8e8f0]"] {
+  background-color: #22213a !important;
+  color: #6e6e88;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#e9f7ef]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#eaf7f0]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-emerald-50"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-green-50"] {
+  background-color: #16352a !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#2f9e6b]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-emerald-600"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-emerald-700"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-green-600"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-green-700"] {
+  color: #4fd394 !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#FFF4E8]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#fff4e8]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-amber-50"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-orange-50"] {
+  background-color: #3a2614 !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#F28C28]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#f28c28]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-amber-600"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-amber-700"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-orange-600"] {
+  color: #F5A55A !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#fff1f0]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-rose-50"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-red-50"] {
+  background-color: #3a1820 !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#c0392b]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-rose-600"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-rose-700"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-red-600"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-red-700"] {
+  color: #ff6b81 !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#EEEDFF]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="bg-[#eeedff]"] {
+  background-color: #24224a !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#635BFF]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#635bff]"] {
+  color: #8f89ff !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#8a8aa0]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#6b6b80]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#6b6b85]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="text-[#b0b0c0]"] {
+  color: #a0a0b8 !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="placeholder:text-[#b0b0c0]"]::placeholder,
+html.dark :is(.rdc-portal, .rdc-admin) [class*="placeholder:text-[#"]::placeholder {
+  color: #6e6e88 !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([class~="opacity-0"]):not([class~="bg-transparent"]) {
+  background-color: #22213a;
+  border-color: #2f2e4a;
+  color: #f2f2f7;
+}
+html.dark :is(.rdc-portal, .rdc-admin) :is(input, textarea)::placeholder {
+  color: #6e6e88;
+}
+html.dark .rdc-portal .rdc-sheet-up,
+html.dark .rdc-portal.rdc-sheet-up {
+  background-color: #1a1930 !important;
+}
+html.dark .rdc-portal .rdc-sheet-up :is([class~="bg-white"], [class~="bg-[#ffffff]"], [class~="dark:bg-[#2c2c2e]"], [class~="dark:bg-[#333336]"]) {
+  background-color: #0f0e1a !important;
+  border-color: #2a2944;
+}
+html.dark .rdc-portal .rdc-sheet-up [class~="rounded-full"][class~="bg-white"] {
+  background-color: #26254a !important;
+  color: #a0a0b8;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="dark:bg-[#1c1c1e]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="dark:bg-[#242426]"] {
+  background-color: #0f0e1a !important;
+}
+html.dark :is(.rdc-portal, .rdc-admin) [class~="dark:bg-[#2c2c2e]"],
+html.dark :is(.rdc-portal, .rdc-admin) [class~="dark:bg-[#333336]"] {
+  background-color: #1a1930 !important;
+}
+html.dark .rdc-admin [class~="dark:bg-[#242426]"] {
+  background-color: #1a1930 !important;
+}
+html.dark .rdc-portal [class~="bg-[#eef0f4]"],
+html.dark .rdc-portal [class~="bg-[#fafafa]"],
+html.dark .rdc-portal [class~="bg-[#ececf3]"],
+html.dark .rdc-portal [class~="bg-[#ebebf0]"],
+html.dark .rdc-portal [class~="bg-[#f0f0f7]"],
+html.dark .rdc-portal [class~="bg-[#f0f0f5]"],
+html.dark .rdc-portal [class~="bg-[#f2f2f6]"],
+html.dark .rdc-portal [class~="bg-[#d6d6e0]"],
+html.dark .rdc-portal [class~="bg-[#d5d5e0]"],
+html.dark .rdc-portal [class~="bg-[#e5e5ea]"],
+html.dark .rdc-portal [class~="hover:bg-[#f5f5f9]"]:hover,
+html.dark .rdc-portal [class~="hover:bg-[#ebe9f5]"]:hover {
+  background-color: #22213a !important;
+}
+html.dark .rdc-portal [class~="bg-[#ebe9f5]"] {
+  background-color: #26254a !important;
+}
+html.dark .rdc-portal [class~="bg-[#8a8aa0]"] {
+  background-color: #6e6e88 !important;
+}
+html.dark .rdc-portal [class~="border-[#ebebf0]"],
+html.dark .rdc-portal [class~="border-[#e8e8f0]"] {
+  border-color: #2a2944 !important;
+}
+html.dark .rdc-portal [class~="text-[#9a9aae]"],
+html.dark .rdc-portal [class~="text-[#a0a3b1]"],
+html.dark .rdc-portal [class~="disabled:text-[#a0a3b1]"],
+html.dark .rdc-portal [class~="placeholder:text-[#8a8aa0]"] {
+  color: #a0a0b8 !important;
+}
+html.dark .rdc-portal [class~="fill-[#8a8aa0]"] {
+  fill: #a0a0b8;
+}
+html.dark .rdc-portal [class~="dark:bg-[#3a3a3c]"],
+html.dark .rdc-portal [class~="dark:bg-[#0f172a]"] {
+  background-color: #1a1930 !important;
+}
+html.dark .rdc-portal [class~="hover:bg-[#14123d]"]:hover,
+html.dark .rdc-portal [class~="hover:bg-[#15123f]"]:hover {
+  background-color: #6d28d9 !important;
+}
+
+html.dark .rdc-portal img[src$="revolut.svg"] {
+  filter: brightness(0) invert(1);
+}
+html.dark .rdc-portal img[src$="bbva.svg"] {
+  filter: brightness(1.35);
 }
 
 /* ============================================================
@@ -1182,6 +1377,11 @@ html.dark .documento-presupuesto .text-slate-500 {
 }
 html.dark .documento-presupuesto .text-slate-400 {
   color: #94a3b8;
+}
+html.dark .documento-presupuesto :is(input, textarea, select) {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
 }
 html.dark .documento-presupuesto .text-slate-300 {
   color: #cbd5e1;

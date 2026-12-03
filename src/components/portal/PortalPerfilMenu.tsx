@@ -384,7 +384,7 @@ function barraMesesHacienda(
 }
 
 const AVATAR_FILL = "#7c3aed"; // mismo sólido que admin (AdminTopBarAvatar)
-const SHEET_BG = "#f2f2f7";
+const SHEET_BG = "var(--portal-knockout, #f2f2f7)";
 
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -562,7 +562,7 @@ function VistaDatosConFoto({
             onClick={() => inputRef.current?.click()}
             disabled={subiendo}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-[13px] font-semibold disabled:opacity-50"
-            style={{ backgroundColor: "#1a164d" }}
+            style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
           >
             <IconCam />
             {subiendo ? "Subiendo…" : foto ? "Cambiar foto" : "Subir foto"}
@@ -663,7 +663,7 @@ function VistaDatosConFoto({
           onClick={() => void guardar()}
           disabled={guardando}
           className="w-full py-3 rounded-xl text-white text-[15px] font-semibold disabled:opacity-50"
-          style={{ backgroundColor: "#1a164d" }}
+          style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
         >
           {guardando ? "Guardando…" : "Guardar cambios"}
         </button>
@@ -787,7 +787,7 @@ function VistaSeguridad({ email }: { email?: string | null }) {
             nueva !== confirmar
           }
           className="w-full py-3.5 rounded-xl text-white text-[15px] font-semibold disabled:opacity-45"
-          style={{ backgroundColor: "#1a164d" }}
+          style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
         >
           {guardando ? "Actualizando…" : "Actualizar contraseña"}
         </button>
@@ -1278,7 +1278,7 @@ export default function PortalPerfilMenu({
                   onClick={() => abrirZoom("archivos")}
                   className="rounded-2xl border border-[#eef0f4] bg-white p-3 text-left shadow-[0_1px_3px_rgba(26,22,77,0.06)] active:scale-[0.97] transition-transform"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "#ebe9f5", color: "#1a164d" }}>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "var(--portal-icon-well, #ebe9f5)", color: "var(--portal-icon-ink, #1a164d)" }}>
                     <IconFolder />
                   </span>
                   <p className="text-[12px] font-bold text-slate-900 dark:text-white leading-tight">
@@ -1293,7 +1293,7 @@ export default function PortalPerfilMenu({
                   onClick={() => abrirZoom("declaraciones")}
                   className="rounded-2xl border border-[#eef0f4] bg-white p-3 text-left shadow-[0_1px_3px_rgba(26,22,77,0.06)] active:scale-[0.97] transition-transform"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "#ebe9f5", color: "#1a164d" }}>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "var(--portal-icon-well, #ebe9f5)", color: "var(--portal-icon-ink, #1a164d)" }}>
                     <IconDoc />
                   </span>
                   <p className="text-[12px] font-bold text-slate-900 dark:text-white leading-tight">
@@ -1311,7 +1311,7 @@ export default function PortalPerfilMenu({
                   {saldoHonorarios > 0 ? (
                     <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-rose-500" />
                   ) : null}
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "#ebe9f5", color: "#1a164d" }}>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "var(--portal-icon-well, #ebe9f5)", color: "var(--portal-icon-ink, #1a164d)" }}>
                     <IconMoney />
                   </span>
                   <p className="text-[12px] font-bold text-slate-900 dark:text-white leading-tight">
@@ -1483,7 +1483,7 @@ export default function PortalPerfilMenu({
                             disabled={!cliente || solicitandoDoc !== null}
                             onClick={() => solicitarDocumento("opinion")}
                             className="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-[12px] font-semibold text-white disabled:opacity-50"
-                            style={{ backgroundColor: "#1a164d" }}
+                            style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
                           >
                             <IconRequest />
                             {solicitandoDoc === "opinion" ? "Enviando…" : "Solicitar"}
@@ -1501,7 +1501,7 @@ export default function PortalPerfilMenu({
                             disabled={!cliente || solicitandoDoc !== null}
                             onClick={() => solicitarDocumento("constancia")}
                             className="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-[12px] font-semibold text-white disabled:opacity-50"
-                            style={{ backgroundColor: "#1a164d" }}
+                            style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
                           >
                             <IconRequest />
                             {solicitandoDoc === "constancia" ? "Enviando…" : "Solicitar"}
@@ -1587,7 +1587,7 @@ export default function PortalPerfilMenu({
                           href="/portal/cumplimiento"
                           onClick={cerrarTodo}
                           className="mt-4 inline-flex w-full items-center justify-center py-3 rounded-xl text-white text-[15px] font-semibold"
-                          style={{ backgroundColor: "#1a164d" }}
+                          style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
                         >
                           Abrir Declaraciones
                         </Link>
@@ -1607,7 +1607,7 @@ export default function PortalPerfilMenu({
                           href="/portal/honorarios"
                           onClick={cerrarTodo}
                           className="inline-flex w-full items-center justify-center py-3 rounded-xl text-white text-[15px] font-semibold"
-                          style={{ backgroundColor: "#1a164d" }}
+                          style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
                         >
                           {saldoHonorarios > 0 ? "Pagar / ver honorarios" : "Ver honorarios"}
                         </Link>
@@ -1691,7 +1691,7 @@ export default function PortalPerfilMenu({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex w-full items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-white text-[14px] font-bold shadow-sm hover:opacity-95 active:scale-[0.98] transition"
-                    style={{ backgroundColor: "#1a164d" }}
+                    style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
                   >
                     Agendar en Calendly
                     <IconArrowOut />
@@ -1728,7 +1728,7 @@ export default function PortalPerfilMenu({
                     }, 240);
                   }}
                   className="w-full py-3.5 rounded-xl text-white text-[15px] font-semibold"
-                  style={{ backgroundColor: "#1a164d" }}
+                  style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
                 >
                   Iniciar recorrido
                 </button>

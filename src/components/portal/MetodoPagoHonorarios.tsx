@@ -229,7 +229,7 @@ export default function MetodoPagoHonorarios({
                     {vencido || porVencer ? (
                       <i
                         className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: vencido ? "#c0392b" : "#F28C28" }}
+                        style={{ backgroundColor: vencido ? "var(--portal-danger, #c0392b)" : "var(--portal-warn-ink, #F28C28)" }}
                         aria-hidden
                       />
                     ) : null}

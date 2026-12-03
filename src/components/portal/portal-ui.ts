@@ -29,19 +29,19 @@ export const portalTextAccent = "text-[var(--portal-navy)]";
 
 export const portalTextNavy = "text-[var(--portal-navy)]";
 
-/** Tokens de urgencia (JS). */
+/** Tokens de urgencia. En claro son los hex de siempre; en oscuro siguen las variables. */
 export const PORTAL_URGENCIA = {
-  danger: "#c0392b",
-  dangerSoft: "#fff1f0",
-  warn: "#F28C28",
-  warnSoft: "#FFF4E8",
+  danger: "var(--portal-danger, #c0392b)",
+  dangerSoft: "var(--portal-danger-soft, #fff1f0)",
+  warn: "var(--portal-warn, #F28C28)",
+  warnSoft: "var(--portal-warn-soft, #FFF4E8)",
   /** Mismo naranja en texto. El #FFCC00 queda solo en el badge del avatar. */
-  warnInk: "#F28C28",
-  ok: "#2f9e6b",
-  okSoft: "#eaf7f0",
-  navy: "#1a164d",
-  purple: "#7c3aed",
-  track: "#e8e8f0",
+  warnInk: "var(--portal-warn-ink, #F28C28)",
+  ok: "var(--portal-ok, #2f9e6b)",
+  okSoft: "var(--portal-ok-soft, #eaf7f0)",
+  navy: "var(--portal-ink, #1a164d)",
+  purple: "var(--portal-purple, #7c3aed)",
+  track: "var(--portal-track, #e8e8f0)",
 } as const;
 
 export type UrgenciaNivel = "vencido" | "proximo" | "ok" | "neutral";

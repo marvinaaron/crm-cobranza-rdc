@@ -79,9 +79,18 @@ export default function PortalShell({ children }: { children: React.ReactNode })
     const body = document.body;
     const prevHtml = html.style.backgroundColor;
     const prevBody = body.style.backgroundColor;
-    html.style.backgroundColor = "#f5f5f9";
-    body.style.backgroundColor = "#f5f5f9";
+    const aplicar = () => {
+      const color = html.classList.contains("dark") ? "#0f0e1a" : "#f5f5f9";
+      html.style.backgroundColor = color;
+      body.style.backgroundColor = color;
+    };
+    aplicar();
+    const obs = new MutationObserver(aplicar);
+    obs.observe(html, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("rdc:theme-change", aplicar);
     return () => {
+      obs.disconnect();
+      window.removeEventListener("rdc:theme-change", aplicar);
       html.style.backgroundColor = prevHtml;
       body.style.backgroundColor = prevBody;
     };
@@ -202,10 +211,21 @@ export default function PortalShell({ children }: { children: React.ReactNode })
         return m;
       })();
     const sobre = heroAlTope && !headerSolido;
+    const oscuro = document.documentElement.classList.contains("dark");
     meta.setAttribute(
       "content",
-      sobre ? (esCumplimiento ? colorHero : "#1a164d") : "#ffffff"
+      sobre ? (esCumplimiento ? colorHero : "#1a164d") : oscuro ? "#0f0e1a" : "#ffffff"
     );
+    const onTema = () => {
+      const sobreAhora = heroAlTope && !headerSolido;
+      const ahora = document.documentElement.classList.contains("dark");
+      meta.setAttribute(
+        "content",
+        sobreAhora ? (esCumplimiento ? colorHero : "#1a164d") : ahora ? "#0f0e1a" : "#ffffff"
+      );
+    };
+    window.addEventListener("rdc:theme-change", onTema);
+    return () => window.removeEventListener("rdc:theme-change", onTema);
   }, [heroAlTope, headerSolido, esCumplimiento, colorHero]);
 
   useEffect(() => {
@@ -283,8 +303,8 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           overHero
             ? "bg-transparent !bg-transparent shadow-none border-0 rounded-b-[1.75rem] backdrop-blur-none"
             : heroAlTope
-              ? "bg-white/90 dark:bg-[#242426]/90 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)]"
-              : "bg-white/90 dark:bg-[#242426]/90 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:bg-[var(--portal-surface)] lg:rounded-none lg:shadow-none lg:border-b lg:border-slate-200/70"
+              ? "bg-white/90 dark:bg-[#0f0e1a]/85 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)]"
+              : "bg-white/90 dark:bg-[#0f0e1a]/85 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:bg-[var(--portal-surface)] lg:rounded-none lg:shadow-none lg:border-b lg:border-slate-200/70"
         }`}
         data-inicio-over-hero={overHero ? "1" : undefined}
         style={{
@@ -382,7 +402,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 <span
                   className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold overflow-hidden transition-colors duration-200 ${
                     overHero
-                      ? "bg-white text-[#1a164d] ring-2 ring-white"
+                      ? "rdc-hero-blanco bg-white text-[#1a164d] ring-2 ring-white"
                       : "bg-[var(--portal-navy-soft)] text-[#1a164d] ring-1 ring-[var(--portal-navy-border)]"
                   } ${
                     esPerfil || perfilAbierto

@@ -31,7 +31,7 @@ export default function PortalStepper({
           style={{
             left: `calc(100% / ${n} / 2)`,
             right: `calc(100% / ${n} / 2)`,
-            backgroundColor: "#e8e8f0",
+            backgroundColor: "var(--portal-track, #e8e8f0)",
           }}
           aria-hidden
         >
@@ -44,7 +44,7 @@ export default function PortalStepper({
                   : actual >= n - 1
                     ? "100%"
                     : `${(actual / (n - 1)) * 100}%`,
-              backgroundColor: "#2f9e6b",
+              backgroundColor: "var(--portal-ok, #2f9e6b)",
             }}
           />
         </span>
@@ -64,15 +64,15 @@ export default function PortalStepper({
               }`}
               style={
                 done
-                  ? { backgroundColor: "#2f9e6b" }
+                  ? { backgroundColor: "var(--portal-ok, #2f9e6b)" }
                   : current
                     ? {
-                        backgroundColor: "#1a164d",
+                        backgroundColor: "var(--portal-btn, #1a164d)",
                         boxShadow: "0 0 0 4px rgba(26,22,77,0.12)",
                       }
                     : {
-                        backgroundColor: "#ffffff",
-                        border: "1.5px solid #c9c9d6",
+                        backgroundColor: "var(--portal-card, #ffffff)",
+                        border: "1.5px solid var(--portal-step-line, #c9c9d6)",
                       }
               }
             >
