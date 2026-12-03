@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getSupabaseServer } from "@/lib/supabase/server";
-import { leerSuscripcionCliente, stripeEnPrueba } from "@/lib/stripe-suscripcion-db";
+import {
+  guardarSuscripcion,
+  idClienteEnCuenta,
+  leerSuscripcionCliente,
+  stripeReal,
+} from "@/lib/stripe-suscripcion-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -34,16 +39,26 @@ export async function POST() {
     return NextResponse.json({ error: "Cuenta sin cliente." }, { status: 404 });
   }
 
-  const stripe = stripeEnPrueba();
+  const stripe = stripeReal();
   if (!stripe) {
     return NextResponse.json(
-      { error: "El portal de Stripe está en modo prueba." },
+      { error: "No se pudo conectar con Stripe." },
       { status: 503 }
     );
   }
 
   const fila = await leerSuscripcionCliente(clienteId);
-  if (!fila?.stripe_customer_id) {
+  const customerId = await idClienteEnCuenta(stripe, fila?.stripe_customer_id);
+  if (!fila || !customerId) {
+    if (fila && fila.estado !== "cancelado") {
+      await guardarSuscripcion({
+        ...fila,
+        estado: "cancelado",
+        stripe_subscription_id: null,
+        proximo_cobro: null,
+        cobro_fallido: false,
+      });
+    }
     return NextResponse.json({ error: "Aún no hay un pago automático." }, { status: 404 });
   }
 
@@ -53,7 +68,7 @@ export async function POST() {
   try {
     const configuration = await asegurarConfiguracion(stripe);
     const sesion = await stripe.billingPortal.sessions.create({
-      customer: fila.stripe_customer_id,
+      customer: customerId,
       return_url: `${appUrl}/portal/honorarios`,
       ...(configuration ? { configuration } : {}),
     });

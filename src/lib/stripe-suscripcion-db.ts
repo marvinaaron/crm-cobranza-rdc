@@ -18,13 +18,17 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import Stripe from "stripe";
 import type { EstadoSuscripcionHonorarios } from "@/lib/stripe-suscripcion";
 
-/**
- * Solo llaves de prueba. El cobro de una sola vez sigue con STRIPE_SECRET_KEY.
- * La suscripción usa STRIPE_SECRET_KEY_TEST, o STRIPE_SECRET_KEY si ya es sk_test_.
- */
+/** La misma llave que el cobro de una sola vez. No la renombra. */
+export function stripeReal(): Stripe | null {
+  const key = (process.env.STRIPE_SECRET_KEY ?? "").trim();
+  if (!key) return null;
+  return new Stripe(key);
+}
+
+/** Solo para avisos firmados en modo prueba. */
 export function stripeEnPrueba(): Stripe | null {
-  const dedicada = process.env.STRIPE_SECRET_KEY_TEST ?? "";
-  const general = process.env.STRIPE_SECRET_KEY ?? "";
+  const dedicada = (process.env.STRIPE_SECRET_KEY_TEST ?? "").trim();
+  const general = (process.env.STRIPE_SECRET_KEY ?? "").trim();
   const key = dedicada.startsWith("sk_test_")
     ? dedicada
     : general.startsWith("sk_test_")
@@ -32,6 +36,23 @@ export function stripeEnPrueba(): Stripe | null {
       : "";
   if (!key) return null;
   return new Stripe(key);
+}
+
+/** El id guardado de una prueba no existe en la cuenta real. Un fallo de red sí se propaga. */
+export async function idClienteEnCuenta(
+  stripe: Stripe,
+  customerId: string | null | undefined
+): Promise<string | null> {
+  if (!customerId) return null;
+  try {
+    const customer = await stripe.customers.retrieve(customerId);
+    if ("deleted" in customer && customer.deleted) return null;
+    return customer.id;
+  } catch (err) {
+    const fallo = err as { code?: string; statusCode?: number };
+    if (fallo?.code === "resource_missing" || fallo?.statusCode === 404) return null;
+    throw err;
+  }
 }
 
 const CORREO_ADMIN = "cp.aaronr@rdcontadores.com";

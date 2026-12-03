@@ -10,9 +10,11 @@ import {
 } from "@/lib/stripe-suscripcion";
 import {
   guardarSuscripcion,
+  idClienteEnCuenta,
   leerClienteCrm,
   leerSuscripcionCliente,
-  stripeEnPrueba,
+  stripeReal,
+  type FilaSuscripcion,
 } from "@/lib/stripe-suscripcion-db";
 import { getPeriodoHoy } from "@/lib/clientes";
 
@@ -39,10 +41,10 @@ export async function GET(req: NextRequest) {
   const sessionId = req.nextUrl.searchParams.get("session_id");
   try {
     if (sessionId) {
-      const stripe = stripeEnPrueba();
+      const stripe = stripeReal();
       if (!stripe) {
         return NextResponse.json(
-          { error: "El pago automático solo está activo con STRIPE_SECRET_KEY_TEST." },
+          { error: "No se pudo conectar con Stripe." },
           { status: 503 }
         );
       }
@@ -74,7 +76,21 @@ export async function GET(req: NextRequest) {
         });
       }
     }
-    const fila = await leerSuscripcionCliente(clienteId);
+    let fila = await leerSuscripcionCliente(clienteId);
+    const stripeCuenta = stripeReal();
+    if (stripeCuenta && fila && fila.estado !== "cancelado") {
+      const idReal = await idClienteEnCuenta(stripeCuenta, fila.stripe_customer_id);
+      if (!idReal) {
+        fila = {
+          ...fila,
+          estado: "cancelado",
+          stripe_subscription_id: null,
+          proximo_cobro: null,
+          cobro_fallido: false,
+        };
+        await guardarSuscripcion(fila);
+      }
+    }
     return NextResponse.json({
       suscripcion: fila
         ? {
@@ -95,10 +111,10 @@ export async function POST() {
   if (clienteId == null) {
     return NextResponse.json({ error: "Sin sesión." }, { status: 401 });
   }
-  const stripe = stripeEnPrueba();
+  const stripe = stripeReal();
   if (!stripe) {
     return NextResponse.json(
-      { error: "El pago automático está en modo prueba. Agrega STRIPE_SECRET_KEY_TEST (sk_test_) sin cambiar la llave del cobro actual." },
+      { error: "No se pudo conectar con Stripe." },
       { status: 503 }
     );
   }
@@ -118,7 +134,12 @@ export async function POST() {
   }
 
   const existente = await leerSuscripcionCliente(clienteId).catch(() => null);
-  if (existente && (existente.estado === "activo" || existente.estado === "pausado")) {
+  const customerPrevio = await idClienteEnCuenta(stripe, existente?.stripe_customer_id);
+  if (
+    customerPrevio &&
+    existente &&
+    (existente.estado === "activo" || existente.estado === "pausado")
+  ) {
     return NextResponse.json(
       { error: "Ya tienes pago automático." },
       { status: 409 }
@@ -136,7 +157,7 @@ export async function POST() {
     honorario: String(desglose.montoHonorarios),
   };
 
-  let customerId = existente?.stripe_customer_id;
+  let customerId = customerPrevio;
   if (!customerId) {
     const customer = await stripe.customers.create({
       email: cliente.email || undefined,
@@ -144,6 +165,15 @@ export async function POST() {
       metadata: { clienteId: String(clienteId), tipo: TIPO_SUSCRIPCION_HONORARIOS },
     });
     customerId = customer.id;
+    const filaNueva: FilaSuscripcion = {
+      cliente_id: clienteId,
+      stripe_customer_id: customerId,
+      stripe_subscription_id: null,
+      estado: "cancelado",
+      proximo_cobro: null,
+      cobro_fallido: false,
+    };
+    await guardarSuscripcion(filaNueva);
   }
 
   try {

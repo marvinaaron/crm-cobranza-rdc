@@ -14,6 +14,7 @@ import {
   leerSuscripcionCliente,
   marcarMesPagadoPorStripe,
   stripeEnPrueba,
+  stripeReal,
   type FilaSuscripcion,
 } from "@/lib/stripe-suscripcion-db";
 
@@ -59,28 +60,56 @@ async function filaDesdeSuscripcion(
   };
 }
 
+function firmaValida(
+  stripe: Stripe,
+  raw: string,
+  firma: string
+): { event: Stripe.Event; prueba: boolean } | null {
+  const real = (process.env.STRIPE_WEBHOOK_SECRET ?? "").trim();
+  const prueba = (process.env.STRIPE_WEBHOOK_SECRET_TEST ?? "").trim();
+  if (real) {
+    try {
+      return { event: stripe.webhooks.constructEvent(raw, firma, real), prueba: false };
+    } catch (err) {
+      if (!prueba) {
+        console.error("[stripe/webhook] firma", err);
+        return null;
+      }
+    }
+  }
+  if (prueba) {
+    try {
+      return { event: stripe.webhooks.constructEvent(raw, firma, prueba), prueba: true };
+    } catch (err) {
+      console.error("[stripe/webhook] firma", err);
+      return null;
+    }
+  }
+  return null;
+}
+
 export async function POST(req: NextRequest) {
-  const stripe = stripeEnPrueba();
-  const secreto = (process.env.STRIPE_WEBHOOK_SECRET_TEST ?? "").trim();
-  if (!stripe || !secreto) {
-    return NextResponse.json(
-      { error: "Webhook de prueba sin configurar." },
-      { status: 503 }
-    );
+  const secretoReal = (process.env.STRIPE_WEBHOOK_SECRET ?? "").trim();
+  const secretoPrueba = (process.env.STRIPE_WEBHOOK_SECRET_TEST ?? "").trim();
+  const verificador = stripeReal() ?? stripeEnPrueba();
+  if ((!secretoReal && !secretoPrueba) || !verificador) {
+    return NextResponse.json({ error: "Webhook sin configurar." }, { status: 503 });
   }
   const firma = req.headers.get("stripe-signature");
   if (!firma) {
     return NextResponse.json({ error: "Falta la firma." }, { status: 400 });
   }
 
-  let event: Stripe.Event;
-  try {
-    const raw = await req.text();
-    event = stripe.webhooks.constructEvent(raw, firma, secreto);
-  } catch (err) {
-    console.error("[stripe/webhook] firma", err);
+  const raw = await req.text();
+  const firmado = firmaValida(verificador, raw, firma);
+  if (!firmado) {
     return NextResponse.json({ error: "Firma inválida." }, { status: 400 });
   }
+  const stripe = firmado.prueba ? stripeEnPrueba() : stripeReal();
+  if (!stripe) {
+    return NextResponse.json({ error: "Webhook sin configurar." }, { status: 503 });
+  }
+  const event = firmado.event;
 
   try {
     switch (event.type) {
