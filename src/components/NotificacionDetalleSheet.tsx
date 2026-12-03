@@ -141,7 +141,7 @@ function DetalleSheet({
             {n.titulo}
           </h2>
           {n.detalle ? (
-            <p className="mt-2 text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
               {n.detalle}
             </p>
           ) : null}

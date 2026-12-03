@@ -22,6 +22,9 @@ export type PortalPerfilSnapshot = {
     notas?: string;
     avatarPath?: string;
     avatarUrl?: string;
+    portadaTipo?: "default" | "mes" | "propia" | "color" | "ninguna";
+    portadaColor?: string;
+    portadaPropiaUrl?: string;
   };
 };
 

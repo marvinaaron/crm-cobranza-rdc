@@ -749,7 +749,7 @@ function FlechaMes({
         )}
       </svg>
       {alerta ? (
-        <span className="absolute -top-0.5 right-0 h-1.5 w-1.5 rounded-full bg-[#c0392b]" />
+        <span className="absolute -top-0.5 right-0 h-1.5 w-1.5 rounded-full bg-[#FF3B30]" />
       ) : null}
     </span>
   );

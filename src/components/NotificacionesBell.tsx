@@ -9,6 +9,7 @@ import { useScrollLock } from "@/hooks/useScrollLock";
 import {
   type Notificacion,
   type DestinatarioNotificacion,
+  contarFilasClienteNoLeidas,
   emitirDetalleNotificacion,
   formatRelativoNotif,
   hrefDestinoNotificacion,
@@ -16,6 +17,7 @@ import {
   notificacionEnMatrizAdmin,
 } from "@/lib/notificaciones";
 import { COLORES_TIPO, ETIQUETA_TIPO } from "@/lib/notificaciones-ui";
+import PortalCentroNotificaciones from "@/components/portal/PortalCentroNotificaciones";
 
 const UMBRAL_CIERRE_PX = 90;
 
@@ -74,7 +76,6 @@ export default function NotificacionesBell({
     notificacionesAdmin,
     notificacionesAdminNoLeidas,
     notificacionesCliente,
-    notificacionesClienteNoLeidas,
     marcarNotificacionLeida,
     marcarNotificacionesLeidas,
     borrarNotificaciones,
@@ -92,7 +93,8 @@ export default function NotificacionesBell({
   const wrapRef = useRef<HTMLDivElement>(null);
   const esMovil = useEsMovil();
   const usarModal = comoModal || esMovil;
-  useScrollLock(abierto && usarModal);
+  const esCliente = destinatario === "cliente";
+  useScrollLock(abierto && (usarModal || esCliente));
 
   // Decide hacia qué lado abrir el popup según el espacio disponible:
   // si la campana queda más cerca del borde izquierdo del viewport, abre
@@ -127,11 +129,13 @@ export default function NotificacionesBell({
           ).length
         : notificacionesAdminNoLeidas
       : clienteId != null
-        ? notificacionesClienteNoLeidas(clienteId)
+        ? contarFilasClienteNoLeidas(
+            notificacionesCliente(clienteId)
+          )
         : 0;
 
   useEffect(() => {
-    if (!abierto || usarModal) return;
+    if (!abierto || usarModal || esCliente) return;
     const onClick = (e: MouseEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) {
         setAbierto(false);
@@ -139,10 +143,10 @@ export default function NotificacionesBell({
     };
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
-  }, [abierto, usarModal]);
+  }, [abierto, usarModal, esCliente]);
 
   useEffect(() => {
-    if (!abierto || !usarModal) return;
+    if (!abierto || (!usarModal && !esCliente)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setAbierto(false);
     };
@@ -150,7 +154,7 @@ export default function NotificacionesBell({
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, [abierto, usarModal]);
+  }, [abierto, usarModal, esCliente]);
 
   useEffect(() => {
     if (!escucharEventoGlobal) return;
@@ -163,8 +167,9 @@ export default function NotificacionesBell({
       window.removeEventListener("rdc:abrir-notificaciones", onAbrir);
   }, [escucharEventoGlobal]);
 
-  const tonoBoton =
-    variante === "light"
+  const tonoBoton = esCliente
+    ? "bg-transparent text-inherit hover:bg-transparent active:bg-transparent focus:bg-transparent focus:outline-none active:opacity-70"
+    : variante === "light"
       ? "text-white/90 hover:text-white hover:bg-white/10"
       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100";
   const tamañoBoton = tamano === "sm" ? "p-1.5" : "p-2.5";
@@ -178,7 +183,20 @@ export default function NotificacionesBell({
   const esFila = !!etiqueta;
   const insigniaBadge = noLeidas > 0 && (
     <span
-      className={`absolute ${posicionBadge} z-10 ${tamañoBadge} rounded-full bg-red-500 text-white font-black flex items-center justify-center px-1 ring-2 ring-white`}
+      className={
+        esCliente
+          ? `absolute ${posicionBadge} z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] font-bold leading-none ring-2 ring-white dark:ring-[#0f0e1a]`
+          : `absolute ${posicionBadge} z-10 ${tamañoBadge} rounded-full bg-red-500 text-white font-black flex items-center justify-center px-1 ring-2 ring-white`
+      }
+      style={
+        esCliente
+          ? {
+              backgroundColor: "#FF3B30",
+              color: "#ffffff",
+              ...(noLeidas > 9 ? { paddingLeft: 4, paddingRight: 4 } : { padding: 0 }),
+            }
+          : undefined
+      }
     >
       {noLeidas > 99 ? "99+" : noLeidas}
     </span>
@@ -194,8 +212,9 @@ export default function NotificacionesBell({
           setAbierto((v) => !v);
         }}
         className={
-          claseBoton ?? `relative ${tamañoBoton} rounded-full transition-colors ${tonoBoton}`
+          claseBoton ?? `relative ${tamañoBoton} rounded-full transition-opacity ${tonoBoton}`
         }
+        style={esCliente ? { WebkitTapHighlightColor: "transparent" } : undefined}
         aria-label="Notificaciones"
       >
         {esFila ? (
@@ -216,7 +235,7 @@ export default function NotificacionesBell({
         )}
       </button>
 
-      {abierto && !usarModal && (
+      {abierto && !usarModal && !esCliente && (
         <div
           onClick={(e) => e.stopPropagation()}
           className={`absolute ${
@@ -250,6 +269,7 @@ export default function NotificacionesBell({
       {montado &&
         abierto &&
         usarModal &&
+        !esCliente &&
         createPortal(
           <BottomSheetNotificaciones
             destinatario={destinatario}
@@ -273,6 +293,47 @@ export default function NotificacionesBell({
             onCerrar={() => setAbierto(false)}
             esMovil={esMovil}
           />,
+          document.body
+        )}
+
+      {montado &&
+        abierto &&
+        esCliente &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex flex-col justify-end">
+            <button
+              type="button"
+              className="absolute inset-0 bg-slate-950/40"
+              aria-label="Cerrar"
+              onClick={() => setAbierto(false)}
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={tituloModal ?? "Notificaciones"}
+              className="rdc-portal relative flex w-full max-w-none shrink-0 flex-col overflow-hidden rounded-t-[20px] bg-[#f5f5f9] dark:bg-[#0f0e1a]"
+              style={{ height: "75dvh", minHeight: "75dvh", maxHeight: "75dvh" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <PortalCentroNotificaciones
+                lista={lista}
+                onMarcarLeida={marcarNotificacionLeida}
+                onMarcarTodas={() =>
+                  marcarNotificacionesLeidas(destinatario, clienteId)
+                }
+                onBorrarTodas={() => {
+                  if (
+                    window.confirm(
+                      "¿Borrar todas las notificaciones? Esta acción no se puede deshacer."
+                    )
+                  ) {
+                    borrarNotificaciones(destinatario, clienteId);
+                  }
+                }}
+                onCerrar={() => setAbierto(false)}
+              />
+            </div>
+          </div>,
           document.body
         )}
     </div>
@@ -507,7 +568,7 @@ function PanelInterior({
                       {n.titulo}
                     </p>
                     {n.detalle && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                      <p className="whitespace-pre-line text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                         {n.detalle}
                       </p>
                     )}

@@ -267,7 +267,7 @@ export default function PortalAccionesRapidas({
               >
                 {a.icono}
                 {a.badge != null && a.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                  <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white dark:ring-[#0f0e1a]">
                     {a.badge > 9 ? "9+" : a.badge}
                   </span>
                 )}

@@ -357,7 +357,7 @@ function HeroListo({
         <div className="flex shrink-0 flex-col items-center gap-2">
           {vencida ? (
             <span className="rdc-hero-blanco inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1a164d]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#c0392b]" aria-hidden />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FF3B30]" aria-hidden />
               Vencida
             </span>
           ) : null}

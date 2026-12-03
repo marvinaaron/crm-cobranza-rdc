@@ -9,6 +9,7 @@ import PeriodoSelectorMovil from "@/components/admin/PeriodoSelectorMovil";
 import PeriodoSelectorTopBar from "@/components/PeriodoSelectorTopBar";
 import { useClientes } from "@/context/ClientesContext";
 import { badgesPortalCliente } from "@/lib/notificaciones-badges";
+import { contarFilasClienteNoLeidas } from "@/lib/notificaciones";
 import RegistrarServiceWorker from "@/components/portal/RegistrarServiceWorker";
 import AppBadgeSync from "@/components/AppBadgeSync";
 import BottomNavPortal from "@/components/portal/BottomNavPortal";
@@ -58,14 +59,16 @@ export default function PortalShell({ children }: { children: React.ReactNode })
     irAPeriodoFiscalVigente,
     cumplimiento,
     encargos,
-    notificacionesClienteNoLeidas,
+    notificacionesCliente,
   } = useClientes();
 
   const badges = useMemo(
     () => (cliente ? badgesPortalCliente(cliente, cumplimiento, encargos) : {}),
     [cliente, cumplimiento, encargos]
   );
-  const noLeidas = cliente ? notificacionesClienteNoLeidas(cliente.id) : 0;
+  const noLeidas = cliente
+    ? contarFilasClienteNoLeidas(notificacionesCliente(cliente.id))
+    : 0;
   const esCumplimiento = pathname === "/portal/cumplimiento";
   const esHacienda = pathname.startsWith("/portal/hacienda");
   const esHonorarios = pathname === "/portal/honorarios";
@@ -389,7 +392,8 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             <button
               type="button"
               onClick={faltaEstado ? abrirPerfilEstado : abrirPerfil}
-              className="flex items-center pl-2 ml-0.5 pr-1"
+              className="flex items-center bg-transparent pl-2 ml-0.5 pr-1 hover:bg-transparent active:bg-transparent focus:bg-transparent focus:outline-none active:opacity-70"
+              style={{ WebkitTapHighlightColor: "transparent" }}
               aria-label={
                 faltaEstado
                   ? "Completa tu perfil: falta el estado donde vives"

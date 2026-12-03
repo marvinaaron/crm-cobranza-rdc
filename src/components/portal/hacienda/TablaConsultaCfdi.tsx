@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useScrollLock } from "@/hooks/useScrollLock";
 import { useAlcanceCfdi } from "@/context/AlcanceCfdiContext";
 import {
   alcanceASearchParams,
@@ -861,6 +862,7 @@ function ModalDetalleCfdi({
   onDescargar: () => void;
   descargando: boolean;
 }) {
+  useScrollLock(true);
   return (
     <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <button
@@ -869,7 +871,7 @@ function ModalDetalleCfdi({
         onClick={onCerrar}
         className="absolute inset-0 bg-slate-900/40"
       />
-      <div className="relative w-full sm:max-w-md bg-white rdc-sheet-up sm:rounded-[1.75rem] shadow-xl border border-slate-100 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto">
+      <div className="relative w-full sm:max-w-md bg-white rdc-sheet-up sm:rounded-[1.75rem] shadow-xl border border-slate-100 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto overscroll-none">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <p className="text-[9px] font-black uppercase tracking-widest text-violet-600">

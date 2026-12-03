@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useScrollLock } from "@/hooks/useScrollLock";
 import { type Periodo } from "@/lib/clientes";
 import { useClientes } from "@/context/ClientesContext";
 import AccionesFacturaPdf from "@/components/AccionesFacturaPdf";
@@ -38,6 +39,7 @@ const PdfIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
 export default function FacturaHistorialIcono({ clienteId, periodo, pagado }: Props) {
   const { getFacturaPeriodo } = useClientes();
   const [abierto, setAbierto] = useState(false);
+  useScrollLock(abierto);
 
   if (!pagado) return null;
 
@@ -104,7 +106,7 @@ export default function FacturaHistorialIcono({ clienteId, periodo, pagado }: Pr
                 ×
               </button>
             </div>
-            <div className="p-4 overflow-y-auto">
+            <div className="overflow-y-auto overscroll-none p-4">
               {factura && <AccionesFacturaPdf factura={factura} alturaVisor="h-72" />}
             </div>
           </div>

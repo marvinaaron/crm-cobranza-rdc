@@ -179,6 +179,8 @@ import {
   datosFacturaUnicaEncargo,
   esFacturaUnica,
   formatImporteFacturaEncargo,
+  nombreCortoEncargo,
+  tituloEncargoPortal,
 } from "@/lib/encargos";
 import {
   type EstadoPendiente,
@@ -647,6 +649,12 @@ type ClientesContextValue = {
     encargoId: string,
     estado: EstadoEncargo
   ) => Encargo | null;
+  /** Rebota al cliente con una nota obligatoria. Pasa a Con error. */
+  rebotarEncargo: (encargoId: string, nota: string) => Encargo | null;
+  /** El cliente abrió o descargó una completada. */
+  marcarSolicitudVista: (encargoId: string) => void;
+  /** Quita una completada solo de la vista del cliente. */
+  ocultarSolicitudCliente: (encargoId: string) => void;
   /** Edita una solicitud (cliente o admin). Notifica al admin si la edita el cliente. */
   editarEncargo: (
     encargoId: string,
@@ -660,12 +668,14 @@ type ClientesContextValue = {
       adjuntosCliente?: ArchivoEncargo[];
       notasCliente?: { grupo?: number; texto: string }[];
       editadoPor: "admin" | "cliente";
+      /** Vuelve a Solicitada y limpia el rebote. */
+      reenvio?: boolean;
     }
   ) => Encargo | null;
   guardarEntregasEncargo: (
     encargoId: string,
     entregas: EntregaEncargo[],
-    opts?: { marcarListo?: boolean }
+    opts?: { marcarListo?: boolean; enviadaPorCorreo?: boolean }
   ) => Encargo | null;
   /** Borra los archivos cargados de un mes (deja solo el texto/folios). */
   liberarArchivosMes: (claveMes: string) => number;
@@ -4883,6 +4893,7 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
         creadoPor: params.creadoPor,
         creadoEn: ahora,
         actualizadoEn: ahora,
+        historial: [{ en: ahora, estado: "recibido" }],
       };
       setEncargos((prev) => [encargo, ...prev]);
 
@@ -4968,6 +4979,12 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
         estado,
         actualizadoEn: ahora,
         listoEn: estado === "listo" ? ahora : prev.listoEn,
+        notaRebote: estado === "con_error" ? prev.notaRebote : undefined,
+        tramosAlRebotar: estado === "con_error" ? prev.tramosAlRebotar : undefined,
+        historial: [
+          ...(prev.historial ?? []),
+          { en: ahora, estado },
+        ],
       };
       setEncargos((lista) =>
         lista.map((e) => (e.id === encargoId ? actualizado : e))
@@ -5006,6 +5023,63 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
     [agregarNotificacion, encargos]
   );
 
+  const rebotarEncargo = useCallback(
+    (encargoId: string, nota: string): Encargo | null => {
+      const texto = nota.trim();
+      if (!texto) return null;
+      const prev = encargos.find((e) => e.id === encargoId);
+      if (!prev) return null;
+      const ahora = new Date().toISOString();
+      const tramos = prev.estado === "con_error"
+        ? prev.tramosAlRebotar ?? 1
+        : ESTADO_ENCARGO_META[prev.estado].paso;
+      const actualizado: Encargo = {
+        ...prev,
+        estado: "con_error",
+        notaRebote: texto,
+        tramosAlRebotar: tramos,
+        actualizadoEn: ahora,
+        historial: [
+          ...(prev.historial ?? []),
+          { en: ahora, estado: "con_error", nota: texto },
+        ],
+      };
+      setEncargos((lista) =>
+        lista.map((e) => (e.id === encargoId ? actualizado : e))
+      );
+      agregarNotificacion({
+        tipo: "encargo_estado_cliente",
+        destinatario: "cliente",
+        clienteId: actualizado.clienteId,
+        periodo: getPeriodoHoy(),
+        encargoId: actualizado.id,
+        titulo: `Tu contador necesita información en tu solicitud de ${tituloEncargoPortal(actualizado)}`,
+        detalle: texto,
+        href: "/portal/encargos",
+      });
+      return actualizado;
+    },
+    [agregarNotificacion, encargos]
+  );
+
+  const marcarSolicitudVista = useCallback((encargoId: string) => {
+    const ahora = new Date().toISOString();
+    setEncargos((lista) =>
+      lista.map((e) =>
+        e.id === encargoId && !e.vistaEn ? { ...e, vistaEn: ahora } : e
+      )
+    );
+  }, []);
+
+  const ocultarSolicitudCliente = useCallback((encargoId: string) => {
+    const ahora = new Date().toISOString();
+    setEncargos((lista) =>
+      lista.map((e) =>
+        e.id === encargoId ? { ...e, ocultaCliente: true, actualizadoEn: ahora } : e
+      )
+    );
+  }, []);
+
   const editarEncargo = useCallback(
     (
       encargoId: string,
@@ -5019,6 +5093,7 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
         adjuntosCliente?: ArchivoEncargo[];
         notasCliente?: { grupo?: number; texto: string }[];
         editadoPor: "admin" | "cliente";
+        reenvio?: boolean;
       }
     ): Encargo | null => {
       const prev = encargos.find((e) => e.id === encargoId);
@@ -5034,13 +5109,23 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
           params.tipo === "factura" ? params.cantidadFacturas : undefined,
         ...datosFactura,
         adjuntosCliente:
-          params.adjuntosCliente && params.adjuntosCliente.length
-            ? params.adjuntosCliente
-            : undefined,
+          params.adjuntosCliente !== undefined
+            ? params.adjuntosCliente.length
+              ? params.adjuntosCliente
+              : undefined
+            : prev.adjuntosCliente,
         notasCliente:
-          params.notasCliente && params.notasCliente.length
-            ? params.notasCliente
-            : undefined,
+          params.notasCliente !== undefined
+            ? params.notasCliente.length
+              ? params.notasCliente
+              : undefined
+            : prev.notasCliente,
+        estado: params.reenvio ? "recibido" : prev.estado,
+        notaRebote: params.reenvio ? undefined : prev.notaRebote,
+        tramosAlRebotar: params.reenvio ? undefined : prev.tramosAlRebotar,
+        historial: params.reenvio
+          ? [...(prev.historial ?? []), { en: ahora, estado: "recibido" }]
+          : prev.historial,
         actualizadoEn: ahora,
         editadoEn: ahora,
       };
@@ -5075,37 +5160,60 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
     (
       encargoId: string,
       entregas: EntregaEncargo[],
-      opts?: { marcarListo?: boolean }
+      opts?: { marcarListo?: boolean; enviadaPorCorreo?: boolean }
     ): Encargo | null => {
       const prev = encargos.find((e) => e.id === encargoId);
       if (!prev) return null;
       const ahora = new Date().toISOString();
-      const limpias = entregas.filter((e) => e.folio.trim().length > 0);
+      const limpias = entregas.filter(
+        (e) => e.folio.trim().length > 0 || (e.archivos?.length ?? 0) > 0
+      );
       const marcarListo = opts?.marcarListo ?? false;
+      const porCorreo = Boolean(opts?.enviadaPorCorreo) && marcarListo;
       const actualizado: Encargo = {
         ...prev,
         entregas: limpias.length ? limpias : undefined,
         estado: marcarListo ? "listo" : prev.estado,
         actualizadoEn: ahora,
         listoEn: marcarListo ? ahora : prev.listoEn,
+        enviadaPorCorreo: porCorreo ? true : marcarListo ? false : prev.enviadaPorCorreo,
+        enviadaPorCorreoEn: porCorreo ? ahora : marcarListo ? undefined : prev.enviadaPorCorreoEn,
+        notaRebote: marcarListo ? undefined : prev.notaRebote,
+        tramosAlRebotar: marcarListo ? undefined : prev.tramosAlRebotar,
+        vistaEn: marcarListo && prev.estado !== "listo" ? undefined : prev.vistaEn,
+        historial:
+          marcarListo && prev.estado !== "listo"
+            ? [
+                ...(prev.historial ?? []),
+                {
+                  en: ahora,
+                  estado: "listo",
+                  nota: porCorreo ? "Enviada por correo" : undefined,
+                },
+              ]
+            : prev.historial,
       };
       setEncargos((lista) =>
         lista.map((e) => (e.id === encargoId ? actualizado : e))
       );
 
       if (marcarListo && prev.estado !== "listo") {
-        const folios = limpias.map((e) => e.folio.trim());
-        const resumen =
-          folios.length > 0
-            ? `Facturas: ${folios.join(", ")}. Te las enviamos por correo.`
-            : "Te lo enviamos por correo. Revisa tu bandeja de entrada.";
+        const folios = limpias.map((e) => e.folio.trim()).filter(Boolean);
+        const porCorreoSinArchivo = porCorreo && limpias.every((e) => !(e.archivos?.length));
+        const resumen = porCorreoSinArchivo
+          ? "Revisa tu bandeja de entrada (y spam)."
+          : folios.length > 0
+            ? `Facturas: ${folios.join(", ")}.`
+            : "Ya puedes verla en Solicitudes.";
         agregarNotificacion({
           tipo: "encargo_listo_cliente",
           destinatario: "cliente",
           clienteId: actualizado.clienteId,
           periodo: getPeriodoHoy(),
           encargoId: actualizado.id,
-          titulo: `🎉 ¡Listo! ${actualizado.titulo}`,
+          titulo: porCorreoSinArchivo
+            ? `Tu ${nombreCortoEncargo(actualizado)} ya está lista, te la enviamos por correo`
+            : `🎉 ¡Listo! ${actualizado.titulo}`,
           detalle: resumen,
           href: "/portal/encargos",
         });
@@ -5466,6 +5574,9 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
         getEncargosCliente,
         crearEncargo,
         actualizarEstadoEncargo,
+        rebotarEncargo,
+        marcarSolicitudVista,
+        ocultarSolicitudCliente,
         editarEncargo,
         guardarEntregasEncargo,
         liberarArchivosMes,

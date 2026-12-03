@@ -31,6 +31,34 @@ function fmtVence(iso?: string, label?: string) {
   return `${d.getDate()} ${MESES_NOM[d.getMonth()].slice(0, 3).toLowerCase()} ${d.getFullYear()}`;
 }
 
+function mesTitulo(mes: string): string {
+  const limpio = mes.toLocaleLowerCase("es-MX");
+  return (
+    MESES_NOM.find((nombre) => nombre.toLocaleLowerCase("es-MX") === limpio) ??
+    mes.charAt(0).toUpperCase() + mes.slice(1)
+  );
+}
+
+/** "Vence 16 Octubre 2027". Solo la card de e.firma. */
+function venceCorto(iso?: string, label?: string): string | null {
+  const largo = label?.trim().match(/^(\d{1,2})\s+de\s+([a-záéíóúñ]+)\s+de\s+(\d{4})$/i);
+  if (largo) return `Vence ${largo[1]} ${mesTitulo(largo[2])} ${largo[3]}`;
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const partes = new Intl.DateTimeFormat("es-MX", {
+    timeZone: "America/Mexico_City",
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+  }).formatToParts(d);
+  const dia = partes.find((p) => p.type === "day")?.value;
+  const mes = Number(partes.find((p) => p.type === "month")?.value);
+  const anio = partes.find((p) => p.type === "year")?.value;
+  if (!dia || !mes || !anio || !MESES_NOM[mes - 1]) return null;
+  return `Vence ${dia} ${MESES_NOM[mes - 1]} ${anio}`;
+}
+
 function tonoCert(dias: number) {
   if (dias < 0 || dias < 60) {
     return {
@@ -93,10 +121,11 @@ export default function PortalInicioCertificados() {
 
       <div className="grid grid-cols-2 gap-2 min-[431px]:gap-3">
         <CertCard
-          nombre="e.firma SAT"
+          nombre="e.firma"
           tiene={Boolean(efirma?.tiene)}
           dias={efirma?.tiene ? Number(efirma.diasRestantes ?? 0) : null}
           venceLabel={fmtVence(efirma?.vigenciaFin, efirma?.vigenciaFinLabel)}
+          textoVence={venceCorto(efirma?.vigenciaFin, efirma?.vigenciaFinLabel)}
           renovarHref={wa}
           delayMs={0}
           vacioLabel="Sin e.firma"
@@ -125,6 +154,7 @@ function CertCard({
   tiene,
   dias,
   venceLabel,
+  textoVence,
   renovarHref,
   solicitarHref,
   delayMs,
@@ -134,6 +164,7 @@ function CertCard({
   tiene: boolean;
   dias: number | null;
   venceLabel: string | null;
+  textoVence?: string | null;
   renovarHref: string;
   solicitarHref?: string;
   delayMs: number;
@@ -201,7 +232,11 @@ function CertCard({
         <p className={`mt-0.5 text-[clamp(11px,3.2vw,13px)] font-semibold ${t.cls}`}>
           {dias < 0 ? "Vencido" : t.estado}
         </p>
-        {venceLabel ? (
+        {textoVence ? (
+          <p className="mt-0.5 line-clamp-2 text-[clamp(11px,3.2vw,13px)] font-medium leading-tight text-[var(--portal-text-secondary)]">
+            {textoVence}
+          </p>
+        ) : venceLabel ? (
           <p className="mt-0.5 text-[clamp(11px,3.2vw,13px)] font-medium leading-tight text-[var(--portal-text-secondary)]">
             vence {venceLabel}
           </p>

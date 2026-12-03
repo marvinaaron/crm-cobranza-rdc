@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import type { BadgeSeccion } from "@/lib/notificaciones-badges";
 import type { Cliente } from "@/lib/clientes";
 import { HaciendaVisorIcon } from "@/components/portal/HaciendaNav";
+import IconoSolicitud from "@/components/portal/IconoSolicitud";
 import { useScrollLock } from "@/hooks/useScrollLock";
 import {
   modoPortalCliente,
@@ -170,16 +171,11 @@ const IconPagoImpuestos = () => (
   </svg>
 );
 
-const IconSolicitudes = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M9 11l3 3L22 4" />
-    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-  </svg>
-);
+const IconSolicitudes = () => <IconoSolicitud size={20} strokeWidth={2} />;
 
 function colorBadge(tab: Tab, count: number): string {
   if (tab.href === "/portal/honorarios") {
-    return count >= 2 ? "bg-red-500" : "bg-orange-400";
+    return count >= 2 ? "bg-[#FF3B30]" : "bg-orange-400";
   }
   return "bg-[var(--portal-navy)]";
 }
@@ -393,7 +389,7 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
                     {accion.icon}
                   </span>
                   {accion.badge && accion.badge > 0 ? (
-                    <span className="absolute -top-1.5 -right-1.5 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">
+                    <span className="absolute -top-1.5 -right-1.5 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white">
                       {accion.badge}
                     </span>
                   ) : null}
@@ -454,7 +450,7 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
                 <PlusIcon />
               </span>
               {!abierto && pendientesCentro > 0 && (
-                <span className="absolute -top-1 -right-1 z-10 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                <span className="absolute -top-1 -right-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white dark:ring-[#0f0e1a]">
                   {pendientesCentro}
                 </span>
               )}

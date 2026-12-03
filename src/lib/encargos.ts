@@ -11,7 +11,15 @@ export type TipoEncargo = "factura" | "documento" | "tramite" | "otro";
 export type EstadoEncargo =
   | "recibido"
   | "en_proceso"
-  | "listo";
+  | "listo"
+  | "con_error";
+
+/** Un cambio de estado, con la fecha en que ocurrió. */
+export type CambioEncargo = {
+  en: string;
+  estado: EstadoEncargo;
+  nota?: string;
+};
 
 export type ArchivoEncargo = {
   nombreArchivo: string;
@@ -71,6 +79,18 @@ export type Encargo = {
   creadoPor: "admin" | "cliente";
   creadoEn: string;
   actualizadoEn: string;
+  /** Nota obligatoria cuando el contador rebota la solicitud. */
+  notaRebote?: string;
+  /** Cuántos tramos llevaba al pasar a Con error (1–3). */
+  tramosAlRebotar?: number;
+  /** Completada sin archivos: se mandó por correo. */
+  enviadaPorCorreo?: boolean;
+  enviadaPorCorreoEn?: string;
+  /** El cliente abrió o descargó la solicitud completada. */
+  vistaEn?: string;
+  /** Oculta la completada solo en el portal del cliente. */
+  ocultaCliente?: boolean;
+  historial?: CambioEncargo[];
   /** Última vez que se editó el contenido de la solicitud (título, notas, archivos). */
   editadoEn?: string;
   listoEn?: string;
@@ -108,6 +128,7 @@ export const ESTADOS_ENCARGO: EstadoEncargo[] = [
  */
 export function normalizarEstadoEncargo(estado: string): EstadoEncargo {
   if (estado === "esperando_cliente") return "en_proceso";
+  if (estado === "con_error") return "con_error";
   return (ESTADOS_ENCARGO as string[]).includes(estado)
     ? (estado as EstadoEncargo)
     : "recibido";
@@ -145,10 +166,10 @@ export const ESTADO_ENCARGO_META: Record<
   }
 > = {
   recibido: {
-    label: "Recibido",
-    chip: "bg-slate-100 text-slate-600",
-    barra: "bg-slate-400",
-    dot: "bg-slate-400",
+    label: "Solicitada",
+    chip: "bg-blue-100 text-blue-700",
+    barra: "bg-blue-600",
+    dot: "bg-blue-600",
     detalleCliente: "Lo recibimos. Pronto empezamos a trabajarlo.",
     paso: 1,
   },
@@ -161,12 +182,20 @@ export const ESTADO_ENCARGO_META: Record<
     paso: 2,
   },
   listo: {
-    label: "Listo",
+    label: "Completada",
     chip: "bg-emerald-100 text-emerald-800",
     barra: "bg-emerald-500",
     dot: "bg-emerald-500",
-    detalleCliente: "Ya quedó listo. Te lo enviamos por correo.",
+    detalleCliente: "Ya está lista. La ves en Solicitudes.",
     paso: 3,
+  },
+  con_error: {
+    label: "Con error",
+    chip: "bg-red-100 text-red-700",
+    barra: "bg-[#FF3B30]",
+    dot: "bg-[#FF3B30]",
+    detalleCliente: "Tu contador necesita información.",
+    paso: 1,
   },
 };
 
@@ -326,4 +355,155 @@ export function datosFacturaUnicaEncargo(params: {
     facturaImporteDepositado: params.facturaImporteDepositado,
     facturaReceptor: params.facturaReceptor?.trim() || undefined,
   };
+}
+
+export type ClaseSolicitudPortal =
+  | "factura"
+  | "opinion"
+  | "constancia"
+  | "linea"
+  | "otro";
+
+const MESES_CORTOS = [
+  "ene", "feb", "mar", "abr", "may", "jun",
+  "jul", "ago", "sep", "oct", "nov", "dic",
+];
+
+export function claseEncargoPortal(e: Encargo): ClaseSolicitudPortal {
+  if (e.tipo === "factura" || /^factura\b/i.test(e.titulo)) return "factura";
+  const blob = `${e.titulo}\n${e.nota ?? ""}`;
+  if (/opinion-publica|opini[oó]n de cumplimiento/i.test(blob)) return "opinion";
+  if (/constancia de situaci[oó]n/i.test(blob)) return "constancia";
+  if (/^Obligación:/m.test(e.nota ?? "") || /extempor/i.test(blob)) return "linea";
+  return "otro";
+}
+
+/** Nombre en minúscula para la frase "Tu factura ya está lista". */
+export function nombreCortoEncargo(e: Encargo): string {
+  const c = claseEncargoPortal(e);
+  if (c === "factura") return "factura";
+  if (c === "opinion") return "opinión";
+  if (c === "constancia") return "constancia";
+  if (c === "linea") return "línea extemporánea";
+  return "solicitud";
+}
+
+function lineaNota(nota: string | undefined, etiqueta: string): string | undefined {
+  if (!nota) return undefined;
+  const m = nota.match(new RegExp(`^${etiqueta}:\\s*(.+)$`, "m"));
+  const v = m?.[1]?.trim();
+  return v || undefined;
+}
+
+export function montoEncargoPortal(e: Encargo): number | undefined {
+  if (e.facturaImporteDepositado != null) return e.facturaImporteDepositado;
+  const deNota = lineaNota(e.nota, "Importe");
+  if (deNota) return parseImporteFacturaEncargo(deNota);
+  const t = e.titulo.match(/\$\s*([\d.,]+)\s*$/);
+  if (t) return parseImporteFacturaEncargo(t[1]);
+  return undefined;
+}
+
+export function receptorEncargoPortal(e: Encargo): string | undefined {
+  if (e.facturaReceptor?.trim()) return e.facturaReceptor.trim();
+  const deNota = lineaNota(e.nota, "Cliente");
+  if (deNota) return deNota;
+  const t = e.titulo.match(/^Factura · (.+) · \$[\d.,]+\s*$/);
+  return t?.[1]?.trim() || undefined;
+}
+
+export function descripcionEncargoPortal(e: Encargo): string {
+  return lineaNota(e.nota, "Descripción") ?? "";
+}
+
+export function formatMontoSolicitud(n: number): string {
+  const entero = Number.isInteger(n);
+  return new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    minimumFractionDigits: entero ? 0 : 2,
+    maximumFractionDigits: entero ? 0 : 2,
+  }).format(n);
+}
+
+export function tituloEncargoPortal(e: Encargo): string {
+  if (claseEncargoPortal(e) === "factura") {
+    const monto = montoEncargoPortal(e);
+    return monto != null ? `Factura · ${formatMontoSolicitud(monto)}` : "Factura";
+  }
+  if (claseEncargoPortal(e) === "opinion") return "Opinión pública";
+  return e.titulo;
+}
+
+/** Hoy · 11:20, o "1 dic". */
+export function fechaSolicitudPortal(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const hoy = new Date();
+  const mismo =
+    d.getFullYear() === hoy.getFullYear() &&
+    d.getMonth() === hoy.getMonth() &&
+    d.getDate() === hoy.getDate();
+  if (mismo) {
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `Hoy · ${hh}:${mm}`;
+  }
+  return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
+}
+
+export function fechaDiaMes(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
+}
+
+export function subtituloEncargoPortal(e: Encargo): string {
+  const fecha = fechaSolicitudPortal(e.creadoEn);
+  if (claseEncargoPortal(e) === "factura") {
+    const quien = receptorEncargoPortal(e);
+    return quien ? `Para ${quien} · ${fecha}` : fecha;
+  }
+  return fecha;
+}
+
+export function tramosEncargoPortal(e: Encargo): 1 | 2 | 3 {
+  if (e.estado === "con_error") {
+    const n = e.tramosAlRebotar ?? 1;
+    return (n >= 3 ? 3 : n === 2 ? 2 : 1) as 1 | 2 | 3;
+  }
+  const paso = ESTADO_ENCARGO_META[e.estado].paso;
+  return (paso >= 3 ? 3 : paso === 2 ? 2 : 1) as 1 | 2 | 3;
+}
+
+export function solicitudActiva(e: Encargo): boolean {
+  return e.estado === "recibido" || e.estado === "en_proceso" || e.estado === "con_error";
+}
+
+function esXmlEncargo(a: ArchivoEncargo): boolean {
+  const n = a.nombreArchivo.toLowerCase();
+  return a.tipoMime.includes("xml") || n.endsWith(".xml");
+}
+
+function esPdfEncargo(a: ArchivoEncargo): boolean {
+  const n = a.nombreArchivo.toLowerCase();
+  return a.tipoMime === "application/pdf" || n.endsWith(".pdf");
+}
+
+/** Primer PDF y primer XML que el contador entregó. */
+export function archivosEntregaPortal(e: Encargo): {
+  pdf?: ArchivoEncargo;
+  xml?: ArchivoEncargo;
+} {
+  let pdf: ArchivoEncargo | undefined;
+  let xml: ArchivoEncargo | undefined;
+  for (const ent of e.entregas ?? []) {
+    for (const a of ent.archivos ?? []) {
+      if (!pdf && esPdfEncargo(a)) pdf = a;
+      else if (!xml && esXmlEncargo(a)) xml = a;
+    }
+  }
+  return { pdf, xml };
 }

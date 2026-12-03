@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -39,7 +40,18 @@ import {
   type Periodo,
 } from "@/lib/clientes";
 import { getFechaLimiteDate } from "@/lib/correo";
-import { etiquetaRegimenCorto } from "@/lib/regimenes-fiscales";
+import { nombreRegimenPortal } from "@/lib/regimenes-fiscales";
+import {
+  LineaRegimen,
+  PortadaCapa,
+  SelectorPortada,
+  useFotoDelMes,
+} from "@/components/portal/PortadaPerfil";
+import {
+  COLORES_PORTADA,
+  tipoPortadaDe,
+  type TipoPortada,
+} from "@/lib/portal/portada";
 import { opinionUi } from "@/lib/sat/opinion-ui";
 import { isoHoy } from "@/lib/pendientes";
 import type { OpinionPublicaEstado } from "@/lib/sat/types";
@@ -438,10 +450,14 @@ function VistaDatosConFoto({
   avatarUrl,
   inicial,
   enfocarEstado = false,
+  mesUrl,
+  onVolver,
 }: {
   avatarUrl?: string | null;
   inicial: string;
   enfocarEstado?: boolean;
+  mesUrl: string | null;
+  onVolver: () => void;
 }) {
   const { perfil, refrescar } = usePortalPerfil();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -451,20 +467,61 @@ function VistaDatosConFoto({
   const [errorEstado, setErrorEstado] = useState(false);
   const [telefono, setTelefono] = useState("");
   const [notas, setNotas] = useState("");
+  const [tipo, setTipo] = useState<TipoPortada>("default");
+  const [color, setColor] = useState<string>(COLORES_PORTADA[0]);
   const [guardando, setGuardando] = useState(false);
-  const [subiendo, setSubiendo] = useState(false);
   const [archivoCrop, setArchivoCrop] = useState<File | null>(null);
   const [msg, setMsg] = useState<{ tipo: "ok" | "err"; texto: string } | null>(null);
   const [msgFoto, setMsgFoto] = useState<{ tipo: "ok" | "err"; texto: string } | null>(null);
+  const [menuFoto, setMenuFoto] = useState(false);
+  const [flecha, setFlecha] = useState(false);
+  const [fotoLocal, setFotoLocal] = useState<string | null>(null);
+  const [fotoArchivo, setFotoArchivo] = useState<File | null>(null);
+  const [fotoQuitada, setFotoQuitada] = useState(false);
+  const [portadaPendiente, setPortadaPendiente] = useState<File | null>(null);
+  const [portadaPreview, setPortadaPreview] = useState<string | null>(null);
   const foto = perfil?.perfil.avatarUrl ?? avatarUrl;
+  const fotoMostrada = fotoQuitada ? null : fotoLocal ?? foto;
+  const propiaUrl = perfil?.perfil.portadaPropiaUrl;
   const palabrasNotas = contarPalabras(notas);
+  const baseLista = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!perfil || baseLista.current) return;
+    setAlias((perfil.perfil.nombre ?? "").slice(0, ALIAS_MAX));
+    setEstado(perfil.perfil.estado ?? "");
+    setTelefono(formatearTelefono(perfil.perfil.telefono ?? ""));
+    setNotas(limitarPalabras(perfil.perfil.notas ?? "", NOTAS_MAX_PALABRAS));
+    setTipo(tipoPortadaDe(perfil.perfil.portadaTipo));
+    setColor(perfil.perfil.portadaColor || COLORES_PORTADA[0]);
+    baseLista.current = true;
+  }, [perfil]);
+
+  const sucio = (() => {
+    const p = perfil?.perfil;
+    return (
+      alias !== (p?.nombre ?? "").slice(0, ALIAS_MAX) ||
+      estado !== (p?.estado ?? "") ||
+      digitosTelefono(telefono) !== digitosTelefono(p?.telefono ?? "") ||
+      notas.trim() !== (p?.notas ?? "").trim() ||
+      tipo !== tipoPortadaDe(p?.portadaTipo) ||
+      (tipo === "color" && color !== (p?.portadaColor || COLORES_PORTADA[0]))
+    );
+  })();
+  const hayCambios = sucio || fotoQuitada || fotoArchivo != null || portadaPendiente != null;
+  const mostrarFlecha = flecha && !hayCambios;
 
   useEffect(() => {
-    setAlias((perfil?.perfil.nombre ?? "").slice(0, ALIAS_MAX));
-    setEstado(perfil?.perfil.estado ?? "");
-    setTelefono(formatearTelefono(perfil?.perfil.telefono ?? ""));
-    setNotas(limitarPalabras(perfil?.perfil.notas ?? "", NOTAS_MAX_PALABRAS));
-  }, [perfil]);
+    if (!menuFoto) return;
+    const cerrar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setMenuFoto(false);
+    };
+    window.addEventListener("keydown", cerrar, true);
+    return () => window.removeEventListener("keydown", cerrar, true);
+  }, [menuFoto]);
 
   useEffect(() => {
     if (!enfocarEstado) return;
@@ -475,7 +532,35 @@ function VistaDatosConFoto({
     return () => window.clearTimeout(id);
   }, [enfocarEstado]);
 
+  function limpiarPendientes() {
+    if (fotoLocal) URL.revokeObjectURL(fotoLocal);
+    setFotoLocal(null);
+    setFotoArchivo(null);
+    setFotoQuitada(false);
+    if (portadaPreview) URL.revokeObjectURL(portadaPreview);
+    setPortadaPreview(null);
+    setPortadaPendiente(null);
+  }
+
+  function cancelar() {
+    const p = perfil?.perfil;
+    setAlias((p?.nombre ?? "").slice(0, ALIAS_MAX));
+    setEstado(p?.estado ?? "");
+    setTelefono(formatearTelefono(p?.telefono ?? ""));
+    setNotas(limitarPalabras(p?.notas ?? "", NOTAS_MAX_PALABRAS));
+    setTipo(tipoPortadaDe(p?.portadaTipo));
+    setColor(p?.portadaColor || COLORES_PORTADA[0]);
+    setErrorEstado(false);
+    setMsg(null);
+    setMsgFoto(null);
+    setMenuFoto(false);
+    setFlecha(false);
+    limpiarPendientes();
+    onVolver();
+  }
+
   async function guardar() {
+    if (!hayCambios) return;
     if (!esClaveEstadoMx(estado)) {
       setErrorEstado(true);
       estadoRef.current?.focus();
@@ -485,6 +570,32 @@ function VistaDatosConFoto({
     setGuardando(true);
     setMsg(null);
     try {
+      if (fotoArchivo) {
+        const fd = new FormData();
+        fd.append("file", fotoArchivo);
+        const rf = await fetch("/api/portal/perfil/foto", { method: "POST", body: fd });
+        const df = (await rf.json()) as { error?: string };
+        if (!rf.ok) {
+          setMsgFoto({ tipo: "err", texto: df.error ?? "No se pudo subir la foto." });
+          return;
+        }
+      } else if (fotoQuitada) {
+        const rf = await fetch("/api/portal/perfil/foto", { method: "DELETE" });
+        if (!rf.ok) {
+          setMsgFoto({ tipo: "err", texto: "No se pudo quitar la foto." });
+          return;
+        }
+      }
+      if (portadaPendiente) {
+        const fd = new FormData();
+        fd.append("file", portadaPendiente);
+        const rp = await fetch("/api/portal/perfil/portada", { method: "POST", body: fd });
+        const dp = (await rp.json()) as { error?: string };
+        if (!rp.ok) {
+          setMsgFoto({ tipo: "err", texto: dp.error ?? "No se pudo subir la portada." });
+          return;
+        }
+      }
       const r = await fetch("/api/portal/perfil", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -495,6 +606,8 @@ function VistaDatosConFoto({
           notas: limitarPalabras(notas, NOTAS_MAX_PALABRAS).trim() || undefined,
           avatarUrl: perfil?.perfil.avatarUrl,
           avatarPath: perfil?.perfil.avatarPath,
+          portadaTipo: tipo,
+          portadaColor: color,
         }),
       });
       const data = (await r.json()) as { error?: string };
@@ -503,8 +616,13 @@ function VistaDatosConFoto({
         setMsg({ tipo: "err", texto: data.error ?? "No se pudo guardar." });
         return;
       }
-      setMsg({ tipo: "ok", texto: "Datos guardados." });
+      setAlias(alias.trim().slice(0, ALIAS_MAX));
+      setNotas(limitarPalabras(notas, NOTAS_MAX_PALABRAS).trim());
+      setMsg({ tipo: "ok", texto: "Cambios guardados" });
+      setFlecha(true);
+      window.setTimeout(() => setMsg(null), 2200);
       await refrescar();
+      limpiarPendientes();
     } finally {
       setGuardando(false);
     }
@@ -522,66 +640,162 @@ function VistaDatosConFoto({
     setArchivoCrop(file);
   }
 
-  async function subirRecorte(blob: Blob) {
-    setSubiendo(true);
+  function subirRecorte(blob: Blob) {
+    const file = new File([blob], "avatar.jpg", { type: "image/jpeg" });
+    const url = URL.createObjectURL(blob);
+    if (fotoLocal) URL.revokeObjectURL(fotoLocal);
+    setFotoArchivo(file);
+    setFotoLocal(url);
+    setFotoQuitada(false);
+    setArchivoCrop(null);
+    setMenuFoto(false);
     setMsgFoto(null);
+  }
+
+  function subirPortada(file: File) {
+    if (file.size > 8 * 1024 * 1024) {
+      setMsgFoto({ tipo: "err", texto: "La imagen no debe pesar más de 8 MB." });
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    if (portadaPreview) URL.revokeObjectURL(portadaPreview);
+    setPortadaPendiente(file);
+    setPortadaPreview(url);
+    setTipo("propia");
+    setMsgFoto(null);
+  }
+
+  function quitarFoto() {
+    setMenuFoto(false);
+    if (fotoLocal) URL.revokeObjectURL(fotoLocal);
+    setFotoLocal(null);
+    setFotoArchivo(null);
+    setFotoQuitada(true);
+  }
+
+  async function recortarActual() {
+    setMenuFoto(false);
+    if (!fotoMostrada) return;
     try {
-      const fd = new FormData();
-      fd.append("file", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
-      const r = await fetch("/api/portal/perfil/foto", { method: "POST", body: fd });
-      const data = (await r.json()) as { error?: string };
-      if (!r.ok) {
-        setMsgFoto({ tipo: "err", texto: data.error ?? "No se pudo subir." });
-        return;
-      }
-      setMsgFoto({ tipo: "ok", texto: "Foto actualizada." });
-      setArchivoCrop(null);
-      await refrescar();
-    } finally {
-      setSubiendo(false);
+      const r = await fetch(fotoMostrada);
+      const blob = await r.blob();
+      setArchivoCrop(new File([blob], "avatar.jpg", { type: blob.type || "image/jpeg" }));
+    } catch {
+      setMsgFoto({ tipo: "err", texto: "No se pudo abrir la foto para recortar." });
     }
   }
 
+  const tinta = tipo === "ninguna" ? "text-[#1a164d] dark:text-white" : "text-white";
+
   return (
     <>
-      <PanelCard>
-        <div className="flex flex-col items-center gap-3">
-          <span
-            className="flex h-24 w-24 items-center justify-center rounded-full text-white text-3xl font-bold overflow-hidden"
-            style={{ backgroundColor: AVATAR_FILL }}
-          >
-            {foto ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={foto} alt="" className="h-full w-full object-cover" />
+      <div className="relative min-h-full bg-[#f5f5f9] pb-8 dark:bg-[#0f0e1a]">
+        <PortadaCapa tipo={tipo} color={color} propiaUrl={portadaPreview || propiaUrl} mesUrl={mesUrl} />
+        <div className={`relative grid grid-cols-3 items-center px-2 pt-5 ${tinta}`}>
+          <div className="flex items-center justify-start">
+            {mostrarFlecha ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setFlecha(false);
+                  onVolver();
+                }}
+                className="flex h-10 w-10 items-center justify-center"
+                aria-label="Volver"
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
             ) : (
-              inicial
+              <button type="button" onClick={cancelar} className="whitespace-nowrap px-1 text-[15px] font-semibold">
+                Cancelar
+              </button>
             )}
-          </span>
+          </div>
+          <p className="whitespace-nowrap text-center text-[17px] font-semibold">Editar perfil</p>
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => void guardar()}
+              disabled={guardando || !hayCambios}
+              className={`whitespace-nowrap px-1 text-[15px] font-semibold ${hayCambios ? "" : "opacity-40"}`}
+            >
+              {guardando ? "…" : "Guardar"}
+            </button>
+          </div>
+        </div>
+        {msg?.tipo === "ok" ? (
+          <p className="relative mt-1 text-center text-[13px] font-semibold text-[#2f9e6b]">{msg.texto}</p>
+        ) : null}
+
+        {menuFoto ? (
           <button
             type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={subiendo}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-[13px] font-semibold disabled:opacity-50"
-            style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
-          >
-            <IconCam />
-            {subiendo ? "Subiendo…" : foto ? "Cambiar foto" : "Subir foto"}
-          </button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={elegirArchivo}
+            aria-label="Cerrar menú"
+            className="fixed inset-0 z-30 cursor-default bg-transparent"
+            onClick={() => setMenuFoto(false)}
           />
-          {msgFoto ? (
-            <p className={`text-xs font-bold ${msgFoto.tipo === "ok" ? "text-emerald-700" : "text-rose-700"}`}>
-              {msgFoto.texto}
-            </p>
-          ) : (
-            <p className="text-[11px] font-medium text-slate-400">PNG, JPG o WebP · máx. 10 MB</p>
-          )}
+        ) : null}
+        <div className="relative z-40 mt-4 flex justify-center">
+          <button type="button" onClick={() => setMenuFoto((v) => !v)} className="relative" aria-label="Foto de perfil">
+            <span
+              className="flex h-[130px] w-[130px] items-center justify-center overflow-hidden rounded-full border-4 border-white text-4xl font-bold text-white dark:border-[#0f0e1a]"
+              style={{ backgroundColor: AVATAR_FILL }}
+            >
+              {fotoMostrada ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={fotoMostrada} alt="" className="h-full w-full object-cover" />
+              ) : (
+                inicial
+              )}
+            </span>
+            <span className="absolute -bottom-1 -right-1" aria-hidden>
+              <svg width="36" height="36" viewBox="0 0 24 24">
+                <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="none" stroke="#ffffff" strokeWidth="3.6" strokeLinejoin="round" />
+                <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="#1a164d" />
+              </svg>
+            </span>
+          </button>
+          {menuFoto ? (
+            <div className="rdc-portada-card absolute top-[138px] z-20 w-44 overflow-hidden shadow-lg">
+              <button type="button" className="block w-full px-4 py-3 text-left text-[14px] font-semibold text-[#1a164d] dark:text-white" onClick={() => { setMenuFoto(false); inputRef.current?.click(); }}>
+                Nueva foto
+              </button>
+              <button type="button" disabled={!fotoMostrada} className="block w-full px-4 py-3 text-left text-[14px] font-semibold text-[#1a164d] disabled:opacity-40 dark:text-white" onClick={() => void recortarActual()}>
+                Recortar
+              </button>
+              <button type="button" className="block w-full px-4 py-3 text-left text-[14px] font-semibold text-[#c0392b]" onClick={quitarFoto}>
+                Quitar foto
+              </button>
+            </div>
+          ) : null}
         </div>
+        {msgFoto ? (
+          <p className={`relative mt-2 text-center text-xs font-bold ${msgFoto.tipo === "ok" ? "text-emerald-700" : "text-rose-700"}`}>
+            {msgFoto.texto}
+          </p>
+        ) : null}
+        <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={elegirArchivo} />
+
+        <div className="relative mt-6 px-4">
+          <p className="mb-2 text-[13px] font-semibold text-[#4b4f63] dark:text-[#b8bacb]">Fondo de portada</p>
+          <SelectorPortada
+            tipo={tipo}
+            color={color}
+            propiaUrl={portadaPreview || propiaUrl}
+            mesUrl={mesUrl}
+            subiendo={false}
+            onTipo={setTipo}
+            onColor={(c) => {
+              setColor(c);
+              setTipo("color");
+            }}
+            onSubir={subirPortada}
+          />
+        </div>
+
+      <PanelCard>
 
         <PortalCampo
           label="Alias"
@@ -653,21 +867,11 @@ function VistaDatosConFoto({
             {palabrasNotas}/{NOTAS_MAX_PALABRAS} palabras
           </p>
         </div>
-        {msg && msg.texto !== "Elige tu estado" ? (
-          <p className={`text-xs font-bold ${msg.tipo === "ok" ? "text-emerald-700" : "text-rose-700"}`}>
-            {msg.texto}
-          </p>
+        {msg && msg.tipo === "err" && msg.texto !== "Elige tu estado" ? (
+          <p className="text-xs font-bold text-rose-700">{msg.texto}</p>
         ) : null}
-        <button
-          type="button"
-          onClick={() => void guardar()}
-          disabled={guardando}
-          className="w-full py-3 rounded-xl text-white text-[15px] font-semibold disabled:opacity-50"
-          style={{ backgroundColor: "var(--portal-btn, #1a164d)" }}
-        >
-          {guardando ? "Guardando…" : "Guardar cambios"}
-        </button>
       </PanelCard>
+      </div>
 
       <CropAvatarModal
         open={Boolean(archivoCrop)}
@@ -849,6 +1053,9 @@ export default function PortalPerfilMenu({
   const [opinionCheck, setOpinionCheck] = useState(false);
   const [opinionEnviada, setOpinionEnviada] = useState(false);
   const [opinionEnviando, setOpinionEnviando] = useState(false);
+  const [constanciaPedida, setConstanciaPedida] = useState(false);
+  const cerrarSheetRef = useRef<(() => void) | null>(null);
+  const mesUrl = useFotoDelMes();
 
   const abrirZoom = (id: "archivos" | "declaraciones" | "honorarios") => {
     setZoom(id);
@@ -893,7 +1100,20 @@ export default function PortalPerfilMenu({
   const foto = perfil?.perfil.avatarUrl ?? avatarUrl;
   const inicial = nombre.trim().charAt(0).toUpperCase() || "C";
   const rfcCliente = (rfc ?? cliente?.rfc ?? "").trim().toUpperCase();
-  const regimen = etiquetaRegimenCorto(cliente?.regimenFiscalClave);
+  const regimen = nombreRegimenPortal(cliente?.regimenFiscalClave);
+  const tipoPortada = tipoPortadaDe(perfil?.perfil.portadaTipo);
+  const iconoSobrePortada = tipoPortada !== "ninguna";
+  const tieneConstancia = Boolean(cliente?.satPortal?.documentos?.constancia?.storagePath);
+  const constanciaEnCurso =
+    constanciaPedida ||
+    encargos.some(
+      (e) =>
+        cliente != null &&
+        e.clienteId === cliente.id &&
+        e.creadoPor === "cliente" &&
+        /constancia/i.test(e.titulo) &&
+        e.estado !== "listo"
+    );
   const hoy = getPeriodoHoy();
   const saldoHonorarios = cliente ? getTotalPendiente(cliente, hoy) : 0;
 
@@ -1108,8 +1328,10 @@ export default function PortalPerfilMenu({
       open={open}
       onClose={cerrarTodo}
       title={titulo}
-      onBack={nivel > 0 ? volver : undefined}
+      onBack={nivel > 0 && !(nivel === 2 && detalle === "datos") ? volver : undefined}
       headerRight={null}
+      ocultarBarra={nivel === 0 || (nivel === 2 && detalle === "datos")}
+      bindCerrar={cerrarSheetRef}
       zIndex={120}
       footer={
         nivel === 1 ? (
@@ -1154,99 +1376,95 @@ export default function PortalPerfilMenu({
         >
           {/* —— PERFIL —— */}
           <div className="relative h-full w-1/3 overflow-hidden">
-            <div className="h-full overflow-y-auto" data-rdc-scroll-allow>
-            <div className="px-4 pt-4 pb-6 space-y-4">
-              {/* Foto + info · engrane alineado a la derecha de la fila de la foto */}
-              <div className="flex items-center gap-3">
-                <div className="relative shrink-0">
-                  <span
-                    className="flex h-20 w-20 items-center justify-center rounded-full text-white text-2xl font-bold overflow-hidden"
-                    style={{ backgroundColor: AVATAR_FILL }}
-                  >
-                    {foto ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={foto} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="text-white">{inicial}</span>
-                    )}
-                  </span>
-                  {/* Contorno del color del sheet (knockout) + lápiz sin línea */}
-                  <button
-                    type="button"
-                    onClick={() => fotoInputRef.current?.click()}
-                    disabled={subiendoFoto}
-                    className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-50"
-                    style={{ backgroundColor: SHEET_BG, boxShadow: `0 0 0 3px ${SHEET_BG}` }}
-                    aria-label="Editar foto de perfil"
-                    title="Editar foto"
-                  >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500">
-                      <IconEdit />
-                    </span>
-                  </button>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[20px] font-bold text-slate-900 dark:text-white tracking-tight truncate leading-tight">
-                    {nombre}
-                  </p>
-                  {email ? (
-                    <p className="text-[13px] font-medium text-slate-400 truncate mt-0.5">
-                      {email}
-                    </p>
-                  ) : null}
-                </div>
+            <div className="h-full overflow-y-auto overscroll-none bg-[#f5f5f9] dark:bg-[#0f0e1a]" style={{ overscrollBehavior: "none" }} data-rdc-scroll-allow>
+            <div className="relative min-h-full pb-6">
+            <PortadaCapa
+              tipo={tipoPortada}
+              color={perfil?.perfil.portadaColor}
+              propiaUrl={perfil?.perfil.portadaPropiaUrl}
+              mesUrl={mesUrl}
+            />
+            <div className="relative space-y-4 px-4 pb-2 pt-5">
+              <div className={`flex items-center justify-between ${iconoSobrePortada ? "text-white" : "text-[#1a164d] dark:text-white"}`}>
                 <button
                   type="button"
-                  onClick={irAjustes}
-                  className="shrink-0 self-center flex h-10 w-10 items-center justify-center rounded-full text-[#1a164d] hover:bg-[#ebe9f5] dark:text-white dark:hover:bg-white/10 transition-colors"
-                  aria-label="Ajustes"
-                  title="Ajustes"
+                  onClick={() => cerrarSheetRef.current?.()}
+                  className="flex h-10 w-10 items-center justify-center"
+                  aria-label="Cerrar"
                 >
-                  <IconGear />
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
                 </button>
+                <div className="flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void refrescar();
+                      irDetalle("datos", 0);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center"
+                    aria-label="Editar perfil"
+                  >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={irAjustes}
+                    className="flex h-10 w-10 items-center justify-center"
+                    aria-label="Ajustes"
+                  >
+                    <IconGear />
+                  </button>
+                </div>
               </div>
 
-              {/* Datos fiscales */}
-              <div className="rounded-2xl bg-white dark:bg-[#2c2c2e] p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                      RFC
-                    </p>
-                    <p className="text-[15px] font-bold text-slate-900 dark:text-white tracking-wide truncate">
-                      {rfcCliente || "Sin RFC"}
-                    </p>
-                  </div>
-                  {rfcCliente ? (
-                    <button
-                      type="button"
-                      onClick={() => void copiarRfc()}
-                      aria-label={copiado ? "RFC copiado" : "Copiar RFC"}
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center ${
-                        copiado ? "text-[#2f9e6b]" : "text-[#8a8aa0]"
-                      }`}
-                    >
-                      {copiado ? (
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                          <path d="M20 6 9 17l-5-5" />
-                        </svg>
-                      ) : (
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                          <rect width="14" height="14" x="8" y="8" rx="2" />
-                          <path d="M4 16V4a2 2 0 0 1 2-2h12" />
-                        </svg>
-                      )}
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-white/5 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
-                    {regimen}
-                  </span>
+              <div className="flex justify-center pt-2">
+                <span
+                  className="flex h-[130px] w-[130px] items-center justify-center overflow-hidden rounded-full border-4 border-white text-4xl font-bold text-white dark:border-[#0f0e1a]"
+                  style={{ backgroundColor: AVATAR_FILL }}
+                >
+                  {foto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={foto} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    inicial
+                  )}
+                </span>
+              </div>
+
+              <div className="space-y-1 text-center">
+                <p className="text-[24px] font-bold leading-tight text-[#1a164d] dark:text-white">{nombre}</p>
+                {email ? (
+                  <p className="truncate text-[13px] font-medium text-[#8a8aa6]">{email}</p>
+                ) : null}
+                {rfcCliente ? (
+                  <button
+                    type="button"
+                    onClick={() => void copiarRfc()}
+                    className={`mx-auto mt-1 inline-flex items-center gap-1.5 text-[14px] font-semibold tracking-wide ${
+                      copiado ? "text-[#2f9e6b]" : "text-[#1a164d] dark:text-white"
+                    }`}
+                  >
+                    {rfcCliente}
+                    {copiado ? (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    ) : (
+                      <IconCopy />
+                    )}
+                  </button>
+                ) : null}
+                {regimen ? <LineaRegimen texto={regimen} /> : null}
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                   <button
                     type="button"
                     onClick={abrirOpinion}
-                    className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 rounded-lg text-[12px] font-semibold ring-1 ${
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-2xl px-3 py-1.5 text-[12px] font-semibold ring-1 ${
                       faseOpinion === "tramite"
                         ? "bg-[#FFF4E8] text-[#F28C28] ring-[#F28C28]/30"
                         : faseOpinion === "positiva"
@@ -1266,7 +1484,31 @@ export default function PortalPerfilMenu({
                           : faseOpinion === "pendiente"
                             ? "Pendiente"
                             : badgeOpinion.label}
-                    {faseOpinion === "aldia" && !pdfOpinion ? "" : " ›"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!tieneConstancia && (constanciaEnCurso || solicitandoDoc === "constancia")}
+                    onClick={() => {
+                      if (tieneConstancia) {
+                        const a = document.createElement("a");
+                        a.href = "/api/portal/sat/documento?tipo=constancia";
+                        a.download = "constancia-fiscal.pdf";
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        return;
+                      }
+                      solicitarDocumento("constancia");
+                      setConstanciaPedida(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-[#eef0f4] bg-[#f5f5f9] px-3 py-1.5 text-[12px] font-semibold text-[#1a164d] disabled:opacity-60 dark:border-[#2a2944] dark:bg-[#1a1930] dark:text-white"
+                  >
+                    <IconDownload />
+                    {tieneConstancia
+                      ? "Constancia fiscal"
+                      : constanciaEnCurso
+                        ? "Solicitada"
+                        : "Solicitar constancia"}
                   </button>
                 </div>
               </div>
@@ -1309,7 +1551,7 @@ export default function PortalPerfilMenu({
                   className="relative rounded-2xl border border-[#eef0f4] bg-white p-3 text-left shadow-[0_1px_3px_rgba(26,22,77,0.06)] active:scale-[0.97] transition-transform"
                 >
                   {saldoHonorarios > 0 ? (
-                    <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-rose-500" />
+                    <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-[#FF3B30]" />
                   ) : null}
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl mb-2" style={{ backgroundColor: "var(--portal-icon-well, #ebe9f5)", color: "var(--portal-icon-ink, #1a164d)" }}>
                     <IconMoney />
@@ -1416,16 +1658,7 @@ export default function PortalPerfilMenu({
                 </div>
               ) : null}
 
-              <button
-                type="button"
-                onClick={() => {
-                  void refrescar();
-                  irDetalle("datos", 0);
-                }}
-                className="w-full py-3 rounded-2xl bg-transparent text-[15px] font-semibold text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/15"
-              >
-                Editar perfil
-              </button>
+            </div>
             </div>
             </div>
 
@@ -1668,12 +1901,18 @@ export default function PortalPerfilMenu({
           </div>
 
           {/* —— DETALLE —— */}
-          <div className="h-full w-1/3 overflow-y-auto pb-6 pt-2" data-rdc-scroll-allow>
+          <div
+            className={`h-full w-1/3 overflow-y-auto overscroll-none pb-6 ${detalle === "datos" ? "pt-0" : "pt-2"}`}
+            style={{ overscrollBehavior: "none" }}
+            data-rdc-scroll-allow
+          >
             {detalle === "datos" ? (
               <VistaDatosConFoto
                 avatarUrl={foto}
                 inicial={inicial}
                 enfocarEstado={enfocarEstado}
+                mesUrl={mesUrl}
+                onVolver={volver}
               />
             ) : null}
             {detalle === "seguridad" ? <VistaSeguridad email={email} /> : null}

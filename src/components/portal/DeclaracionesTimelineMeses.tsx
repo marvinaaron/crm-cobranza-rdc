@@ -67,7 +67,7 @@ const ESTILO_TONO: Record<Tono, { borde: string; fondo: string; texto: string; p
     borde: "border-red-200",
     fondo: "bg-red-50",
     texto: "text-red-800",
-    punto: "bg-red-500",
+    punto: "bg-[#FF3B30]",
   },
   proceso: {
     borde: "border-slate-200",

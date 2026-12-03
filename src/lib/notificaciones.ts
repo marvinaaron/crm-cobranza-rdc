@@ -1,4 +1,4 @@
-import type { Periodo } from "@/lib/clientes";
+import { MESES_NOM, type Periodo } from "@/lib/clientes";
 import type { CategoriaId } from "@/lib/cumplimiento-categorias";
 
 export type DestinatarioNotificacion = "admin" | "cliente";
@@ -45,6 +45,15 @@ export type Notificacion = {
   href?: string;
   createdAt: string;
   leidaEn?: string;
+  /**
+   * Tarjeta viva del cliente. `cierre` es una sola por mes.
+   * Los avisos guardados antes de este campo siguen siendo válidos.
+   */
+  agrupacion?: "cierre" | "honorarios" | "impuestos";
+  /** Paso 1–7 del cierre de ese mes. */
+  cierrePaso?: number;
+  /** Momento en que el cliente pagó o subió el comprobante. */
+  listoEn?: string;
 };
 
 export const NOTIFICACIONES_STORAGE_KEY = "rdc-notificaciones-v1";
@@ -54,8 +63,128 @@ export const NOTIFICACIONES_UPDATED_EVENT = "rdc-notificaciones-updated";
 export const MAX_NOTIFICACIONES_CLIENTE = 10;
 const MAX_NOTIFICACIONES_GLOBAL = 250;
 
+const PASO_CIERRE_CLIENTE: Partial<Record<TipoNotificacion, number>> = {
+  admin_contabilidad_iniciada: 2,
+  admin_documentos_listos: 5,
+  admin_pago_validado: 6,
+  cierre_mes_completado: 7,
+};
+
+/** Paso del cierre si este aviso del cliente es de un mes (enero es el mes 0). */
+export function pasoCierreDeNotificacion(n: {
+  destinatario: DestinatarioNotificacion;
+  tipo: TipoNotificacion;
+  periodo: Periodo;
+  agrupacion?: Notificacion["agrupacion"];
+  cierrePaso?: number;
+}): number | null {
+  if (n.destinatario !== "cliente") return null;
+  if (n.tipo === "admin_sin_pago") return null;
+  if (n.agrupacion === "honorarios" || n.agrupacion === "impuestos") return null;
+  if (n.periodo.mes < 0 || n.periodo.mes > 11) return null;
+  if (
+    n.agrupacion === "cierre" &&
+    n.cierrePaso != null &&
+    n.cierrePaso >= 1 &&
+    n.cierrePaso <= 7
+  ) {
+    return n.cierrePaso;
+  }
+  return PASO_CIERRE_CLIENTE[n.tipo] ?? null;
+}
+
+const NOMBRE_PASO_CIERRE = [
+  "Sin iniciar",
+  "En preparación",
+  "Revisión",
+  "Resumen",
+  "Declarando",
+  "Confirmando pago",
+  "Completado",
+];
+
+/** Texto de la fila cuando el cierre de ese mes avanza. */
+export function textoAvanceCierre(
+  paso: number,
+  mes: string
+): { titulo: string; apoyo?: string } {
+  const n = Math.min(7, Math.max(1, paso));
+  if (n >= 7) return { titulo: `¡${mes} cerrado! ✓` };
+  const nombre = NOMBRE_PASO_CIERRE[n - 1] ?? "En proceso";
+  return {
+    titulo: `Cierre de ${mes}`,
+    apoyo: `Avanzamos: ahora estamos en Paso ${n} de 7 · ${nombre}`,
+  };
+}
+
+export function esAvisoHonorariosCliente(n: Notificacion): boolean {
+  if (n.destinatario !== "cliente") return false;
+  if (n.tipo !== "recordatorio_fiscal" && n.tipo !== "vencimiento_sin_pago") return false;
+  return /honorario/i.test(`${n.escalamientoClave ?? ""} ${n.titulo}`);
+}
+
+export function esAvisoImpuestosCliente(n: Notificacion): boolean {
+  if (n.destinatario !== "cliente") return false;
+  if (n.tipo === "admin_extemporaneo_publicado") return true;
+  if (n.tipo !== "recordatorio_fiscal" && n.tipo !== "vencimiento_sin_pago") return false;
+  return !esAvisoHonorariosCliente(n);
+}
+
+/** Cada grupo (honorarios, impuestos, un cierre por mes, un aviso suelto) cuenta como 1. */
+export function contarFilasClienteNoLeidas(lista: Notificacion[]): number {
+  let honorarios = false;
+  let impuestos = false;
+  const cierres = new Set<string>();
+  let sueltos = 0;
+  for (const n of lista) {
+    if (n.leidaEn || n.tipo === "admin_previo_publicado") continue;
+    if (esAvisoHonorariosCliente(n)) {
+      honorarios = true;
+      continue;
+    }
+    if (esAvisoImpuestosCliente(n)) {
+      impuestos = true;
+      continue;
+    }
+    const paso = pasoCierreDeNotificacion(n);
+    if (paso) {
+      cierres.add(`${n.clienteId}:${n.periodo.anio}:${n.periodo.mes}`);
+      continue;
+    }
+    sueltos += 1;
+  }
+  return (honorarios ? 1 : 0) + (impuestos ? 1 : 0) + cierres.size + sueltos;
+}
+
+/** Un aviso de cierre por mes: el paso nuevo reemplaza al anterior, sube y queda no leído. */
+function colapsarCierresCliente(lista: Notificacion[]): Notificacion[] {
+  const sorted = [...lista].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const visto = new Set<string>();
+  const out: Notificacion[] = [];
+  for (const n of sorted) {
+    const paso = pasoCierreDeNotificacion(n);
+    if (!paso) {
+      out.push(n);
+      continue;
+    }
+    const key = `${n.clienteId}:${n.periodo.anio}:${n.periodo.mes}`;
+    if (visto.has(key)) continue;
+    visto.add(key);
+    const mes = MESES_NOM[n.periodo.mes] ?? "";
+    const texto = textoAvanceCierre(paso, mes);
+    out.push({
+      ...n,
+      agrupacion: "cierre",
+      cierrePaso: paso,
+      titulo: texto.titulo,
+      detalle: texto.apoyo,
+    });
+  }
+  return out;
+}
+
 export function normalizarNotificaciones(lista: Notificacion[]): Notificacion[] {
-  const sorted = [...lista].sort((a, b) =>
+  const sorted = colapsarCierresCliente(lista).sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)
   );
   const admin: Notificacion[] = [];
@@ -67,7 +196,15 @@ export function normalizarNotificaciones(lista: Notificacion[]): Notificacion[] 
       continue;
     }
     const actuales = porCliente.get(n.clienteId) ?? [];
-    if (actuales.length < MAX_NOTIFICACIONES_CLIENTE) {
+    if (n.agrupacion === "cierre") {
+      const cierres = actuales.filter((x) => x.agrupacion === "cierre").length;
+      if (cierres >= 24) continue;
+      actuales.push(n);
+      porCliente.set(n.clienteId, actuales);
+      continue;
+    }
+    const otros = actuales.filter((x) => x.agrupacion !== "cierre").length;
+    if (otros < MAX_NOTIFICACIONES_CLIENTE) {
       actuales.push(n);
       porCliente.set(n.clienteId, actuales);
     }

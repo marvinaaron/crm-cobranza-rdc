@@ -1,6 +1,6 @@
 "use client";
 
-import { useAnilloFill } from "@/hooks/useAnilloFill";
+import { ANILLO_EASE, ANILLO_MS, useAnilloFill, useEnVista, useTrazoSuave } from "@/hooks/useAnilloFill";
 import { parseFechaLimite, diasHastaLimite } from "@/lib/cumplimiento-fechas";
 
 const BOX = 88;
@@ -77,7 +77,9 @@ export default function VelocimetroVencimiento({
     ? { stroke: "#ffffff", texto: "text-white" }
     : COLOR[tono];
   const pct = pctDeDias(dias, pagado);
-  const offset = useAnilloFill(ARC, pct);
+  const vista = useEnVista<HTMLSpanElement>();
+  const offset = useAnilloFill(ARC, pct, 0, vista.visible);
+  const suave = useTrazoSuave(vista.visible);
   if (!fecha) return null;
   const dia = fecha.getDate();
   const mes = MESES_CORTOS[fecha.getMonth()] ?? "";
@@ -85,6 +87,7 @@ export default function VelocimetroVencimiento({
 
   const cuerpo = (
     <span
+      ref={vista.ref}
       className="relative inline-flex shrink-0 items-center justify-center"
       style={{ width: BOX, height: BOX }}
       role="img"
@@ -120,7 +123,11 @@ export default function VelocimetroVencimiento({
           strokeLinecap="round"
           strokeDasharray={`${ARC} ${CIRC}`}
           strokeDashoffset={offset}
-          className="transition-[stroke-dashoffset] duration-700 ease-out"
+          style={{
+            transitionProperty: "stroke-dashoffset",
+            transitionDuration: suave ? `${ANILLO_MS}ms` : "0ms",
+            transitionTimingFunction: ANILLO_EASE,
+          }}
         />
       </svg>
       <span

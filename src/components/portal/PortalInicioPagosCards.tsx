@@ -56,7 +56,7 @@ export default function PortalInicioPagosCards({
     <section>
       <div className={`grid gap-2 min-[431px]:gap-3 ${mostrarHonorarios ? "grid-cols-2" : "grid-cols-1"}`}>
         <AdeudoCard
-          etiqueta="Impuestos SAT"
+          etiqueta="Hacienda"
           etiquetaCorta="Impuestos"
           icono="doc"
           estado={estSat}
@@ -67,7 +67,7 @@ export default function PortalInicioPagosCards({
         />
         {mostrarHonorarios ? (
           <AdeudoCard
-            etiqueta="Honorarios RDC"
+            etiqueta="Despacho"
             etiquetaCorta="Honorarios"
             icono="maletin"
             estado={estRdc}

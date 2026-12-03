@@ -46,12 +46,12 @@ const COLOR_POR_TIPO: Partial<Record<TipoNotificacion, { dot: string; bg: string
     border: "border-emerald-100",
   },
   vencimiento_sin_pago: {
-    dot: "bg-red-500",
+    dot: "bg-[#FF3B30]",
     bg: "bg-red-50/60",
     border: "border-red-100",
   },
   recordatorio_fiscal: {
-    dot: "bg-red-500",
+    dot: "bg-[#FF3B30]",
     bg: "bg-red-50/60",
     border: "border-red-100",
   },
@@ -71,7 +71,7 @@ const COLOR_POR_TIPO: Partial<Record<TipoNotificacion, { dot: string; bg: string
     border: "border-emerald-200",
   },
   cobranza_comprobante_rechazado: {
-    dot: "bg-red-500",
+    dot: "bg-[#FF3B30]",
     bg: "bg-red-50/60",
     border: "border-red-100",
   },
@@ -187,7 +187,7 @@ export default function PortalNotificacionesRecientes({
       headerExtra={
         <div className="flex items-center gap-2 shrink-0">
           {noLeidasCount > 0 && (
-            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold leading-none text-white">
               {noLeidasCount > 9 ? "9+" : noLeidasCount}
             </span>
           )}

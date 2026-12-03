@@ -37,7 +37,7 @@ import MetodoPagoHonorarios, {
 import StripePagoRetorno from "@/components/portal/StripePagoRetorno";
 import PortalSection from "@/components/portal/PortalSection";
 import PortalHonorariosHero from "@/components/portal/PortalHonorariosHero";
-import PortalContadorAsignadoCard from "@/components/portal/PortalContadorAsignadoCard";
+import PortalInicioContadorCard from "@/components/portal/PortalInicioContadorCard";
 import { portalPage, fmtMxn } from "@/components/portal/portal-ui";
 import PortalSectionTitle from "@/components/portal/ui/PortalSectionTitle";
 import PortalAgregarServicio, {
@@ -509,9 +509,7 @@ export default function HonorariosPortalView({ cliente }: Props) {
 
         <div>
           <PortalSectionTitle icon={<IconoChat />}>¿Dudas?</PortalSectionTitle>
-          <PortalContadorAsignadoCard
-            montoPendiente={deudaNeta > 0 ? fmtMxn(deudaNeta) : undefined}
-          />
+          <PortalInicioContadorCard conTitulo={false} />
         </div>
       </div>
     </div>
@@ -563,7 +561,6 @@ function CardTuPlan({ cliente }: { cliente: Cliente }) {
           color={plazo.color}
           trackColor="var(--portal-gauge, #eef0f4)"
           arc="gauge"
-          durationMs={800}
           aria-label={`${plazo.dia} ${plazo.mes}`}
         >
           <span className="text-[18px] font-extrabold leading-none tabular-nums text-[#1a164d]">

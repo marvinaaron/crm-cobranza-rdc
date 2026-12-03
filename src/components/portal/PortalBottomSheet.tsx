@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "@/hooks/useScrollLock";
 
@@ -19,6 +19,10 @@ type Props = {
   titleAlign?: "center" | "left";
   titleClassName?: string;
   closeVariant?: "danger" | "muted";
+  /** Oculta la barra de título. El handle de arrastre se queda. */
+  ocultarBarra?: boolean;
+  /** El caller cierra con la misma animación de la X. */
+  bindCerrar?: MutableRefObject<(() => void) | null>;
 };
 
 /**
@@ -37,6 +41,8 @@ export default function PortalBottomSheet({
   titleAlign = "center",
   titleClassName,
   closeVariant = "danger",
+  ocultarBarra = false,
+  bindCerrar,
 }: Props) {
   const [mounted, setMounted] = useState(false);
   const [animado, setAnimado] = useState(false);
@@ -62,6 +68,7 @@ export default function PortalBottomSheet({
     setAnimado(false);
     window.setTimeout(() => onClose(), 220);
   };
+  if (bindCerrar) bindCerrar.current = cerrarConAnimacion;
 
   const handleTouchStart: React.TouchEventHandler<HTMLDivElement> = (e) => {
     inicioYRef.current = e.touches[0].clientY;
@@ -114,6 +121,20 @@ export default function PortalBottomSheet({
           backgroundColor: "var(--portal-sheet, #ffffff)",
         }}
       >
+        {ocultarBarra ? (
+          <div
+            className="absolute inset-x-0 top-0 z-30 flex h-5 touch-none justify-center bg-transparent"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+          >
+            <span
+              className="mt-1.5 h-1 w-9 rounded-sm"
+              style={{ backgroundColor: "var(--portal-handle, #d6d6e0)" }}
+              aria-hidden
+            />
+          </div>
+        ) : (
         <div
           className="shrink-0 touch-none px-4"
           onTouchStart={handleTouchStart}
@@ -171,6 +192,7 @@ export default function PortalBottomSheet({
             </div>
           </div>
         </div>
+        )}
 
         <div className="relative min-h-0 flex-1 overflow-hidden">
           {children}

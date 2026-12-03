@@ -144,6 +144,25 @@ export function etiquetaRegimenCliente(
   return unificarEtiquetaRegimen(label);
 }
 
+const NOMBRE_REGIMEN_PORTAL: Record<string, string> = {
+  "626": "Régimen Simplificado de Confianza",
+  "612": "Persona Física con Actividad Empresarial",
+  "620": "Persona Moral RESICO",
+  "625": "Plataformas tecnológicas",
+  "606": "Arrendamiento",
+  "605": "Sueldos y salarios",
+  "608": "Demás ingresos",
+  "601": "General de ley",
+  "603": "Personas morales sin fines de lucro",
+  "624": "Coordinados",
+};
+
+/** Nombre completo, sin siglas ni paréntesis, para la línea del perfil. */
+export function nombreRegimenPortal(clave: string | undefined | null): string {
+  if (!clave) return "";
+  return NOMBRE_REGIMEN_PORTAL[clave] ?? etiquetaRegimenCliente(clave);
+}
+
 export function etiquetaRegimenCorto(
   clave: string | undefined | null
 ): string {

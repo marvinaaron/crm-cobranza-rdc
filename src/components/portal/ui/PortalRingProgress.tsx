@@ -1,7 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useAnilloFill } from "@/hooks/useAnilloFill";
+import {
+  ANILLO_EASE,
+  ANILLO_MS,
+  useAnilloFill,
+  useEnVista,
+  useTrazoSuave,
+} from "@/hooks/useAnilloFill";
 
 type Props = {
   size?: number;
@@ -17,13 +23,16 @@ type Props = {
   className?: string;
   /** Tamaño en pantalla. La geometría sigue usando `size` como viewBox. */
   box?: string;
-  /** Duración del llenado. 700 en el resto del portal. */
+  /** Duración del llenado al aparecer. */
   durationMs?: number;
+  /** Si el padre ya observa la vista, se usa esa señal. */
+  enPantalla?: boolean;
   "aria-label"?: string;
 };
 
 /**
- * Anillo de progreso reutilizable: extremos redondeados, pista gris, fill animado.
+ * Anillo de progreso: extremos redondeados, pista gris.
+ * Al aparecer, solo se anima el trazo, de vacío a su valor, en 1.6s.
  */
 export default function PortalRingProgress({
   size = 80,
@@ -37,17 +46,22 @@ export default function PortalRingProgress({
   children,
   className = "",
   box,
-  durationMs = 700,
+  durationMs = ANILLO_MS,
+  enPantalla,
   "aria-label": ariaLabel,
 }: Props) {
+  const propio = useEnVista<HTMLSpanElement>();
+  const visible = enPantalla ?? propio.visible;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   const arcLen = arc === "gauge" ? (270 / 360) * circ : circ;
   const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
-  const offset = useAnilloFill(arcLen, pct, delayMs);
+  const offset = useAnilloFill(arcLen, pct, delayMs, visible);
+  const suave = useTrazoSuave(visible, delayMs, durationMs);
 
   return (
     <span
+      ref={propio.ref}
       className={`relative inline-flex shrink-0 ${className}`}
       style={{ width: box ?? size, height: box ?? size }}
       role="img"
@@ -78,12 +92,13 @@ export default function PortalRingProgress({
           stroke={color}
           strokeWidth={stroke}
           strokeLinecap="round"
-          strokeDasharray={
-            arc === "gauge" ? `${arcLen} ${circ}` : circ
-          }
+          strokeDasharray={arc === "gauge" ? `${arcLen} ${circ}` : circ}
           strokeDashoffset={offset}
-          className="transition-[stroke-dashoffset] ease-out"
-          style={{ transitionDuration: `${durationMs}ms` }}
+          style={{
+            transitionProperty: "stroke-dashoffset",
+            transitionDuration: suave ? `${durationMs}ms` : "0ms",
+            transitionTimingFunction: ANILLO_EASE,
+          }}
         />
       </svg>
       {children ? (

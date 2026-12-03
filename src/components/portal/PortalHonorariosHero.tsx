@@ -116,17 +116,10 @@ export default function PortalHonorariosHero({
             <button
               type="button"
               onClick={onPagar}
-              className="rdc-hero-blanco relative mt-4 flex h-[54px] w-full items-center justify-center overflow-hidden rounded-[14px] bg-white text-[15px] font-semibold text-[#1a164d] transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1.4)] active:scale-[0.96]"
+              className="rdc-hero-blanco relative mt-4 flex h-[54px] w-full items-center justify-center rounded-[14px] bg-white text-[15px] font-semibold text-[#1a164d] transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1.4)] active:scale-[0.96]"
             >
               <span>Pagar ahora</span>
               <Flecha />
-              {quieto ? null : (
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-70"
-                  style={{ animation: "rdc-shimmer 4.9s ease-in-out infinite" }}
-                />
-              )}
             </button>
             {onPagarAntiguo && montoMasAntiguo > 0 ? (
               <button
@@ -146,7 +139,6 @@ export default function PortalHonorariosHero({
           </div>
         )}
       </div>
-      <style>{`@keyframes rdc-shimmer{0%,82%{transform:translateX(-160%) skewX(-18deg)}100%{transform:translateX(420%) skewX(-18deg)}}@media (prefers-reduced-motion:reduce){.rdc-shimmer-off{animation:none}}`}</style>
     </section>
   );
 }

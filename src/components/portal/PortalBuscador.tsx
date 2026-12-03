@@ -110,7 +110,7 @@ export default function PortalBuscador({ variante = "icono" }: Props) {
   const triggerClass =
     variante === "barra"
       ? "hidden sm:flex items-center gap-2 h-9 min-w-[12rem] px-3 rounded-lg bg-white ring-1 ring-slate-200 text-sm text-slate-400 hover:ring-slate-300 transition-colors"
-      : "flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-[var(--portal-navy)] ring-1 ring-transparent hover:ring-slate-200 transition-colors";
+      : "flex h-9 w-9 items-center justify-center rounded-lg bg-transparent text-current hover:bg-transparent active:bg-transparent focus:bg-transparent focus:outline-none active:opacity-70";
 
   return (
     <>
@@ -118,6 +118,7 @@ export default function PortalBuscador({ variante = "icono" }: Props) {
         type="button"
         onClick={() => setAbierto(true)}
         className={triggerClass}
+        style={{ WebkitTapHighlightColor: "transparent" }}
         aria-label="Buscar en el portal"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

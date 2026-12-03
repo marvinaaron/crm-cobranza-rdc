@@ -1280,6 +1280,19 @@ html.dark .rdc-portal .rdc-sheet-up :is([class~="bg-white"], [class~="bg-[#fffff
   background-color: #0f0e1a !important;
   border-color: #2a2944;
 }
+/* La portada usa su propia tarjeta: el remap de bg-white la aplastaría contra el fondo. */
+.rdc-portada-card {
+  background-color: #ffffff;
+  border: 1px solid #eef0f4;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(26, 22, 77, 0.06);
+}
+html.dark .rdc-portada-card {
+  background-color: #1a1930;
+  border-color: #2a2944;
+}
+.rdc-portada-fill { background-color: #ffffff; }
+html.dark .rdc-portada-fill { background-color: #1a1930; }
 html.dark .rdc-portal .rdc-sheet-up [class~="rounded-full"][class~="bg-white"] {
   background-color: #26254a !important;
   color: #a0a0b8;
@@ -1406,6 +1419,10 @@ html.dark .documento-presupuesto :is(.border-slate-300) {
   animation: rdcSheetUp 0.28s cubic-bezier(0.32, 0.72, 0, 1);
 }
 /* Mismo redondeo que notificaciones / header: 1.75rem = 28px */
+.rdc-sheet-up,
+.rdc-sheet-up * {
+  overscroll-behavior: none;
+}
 .rdc-sheet-up {
   border-top-left-radius: var(--rdc-sheet-radius, 1.75rem);
   border-top-right-radius: var(--rdc-sheet-radius, 1.75rem);

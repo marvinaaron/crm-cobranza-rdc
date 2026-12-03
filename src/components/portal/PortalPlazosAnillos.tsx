@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { MESES_NOM } from "@/lib/clientes";
 import {
   PORTAL_URGENCIA,
@@ -8,6 +9,12 @@ import {
 import PortalCard from "@/components/portal/ui/PortalCard";
 import PortalSectionTitle from "@/components/portal/ui/PortalSectionTitle";
 import PortalRingProgress from "@/components/portal/ui/PortalRingProgress";
+import {
+  ANILLO_MS,
+  curvaAnillo,
+  useEnVista,
+} from "@/hooks/useAnilloFill";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 export type TonoPlazo =
   | "hecho"
@@ -89,98 +96,164 @@ export default function PortalPlazosAnillos({ anillos, hoy, onAbrir }: Props) {
   if (visibles.length === 0) return null;
 
   return (
-    <section className="relative z-[1] -mt-6" aria-label="Faltan para">
-      <PortalCard>
-        <PortalSectionTitle
-          icon={
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-          }
-        >
-          Faltan para…
-        </PortalSectionTitle>
+    <section aria-label="Faltan para">
+      <PortalSectionTitle
+        icon={
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        }
+      >
+        Faltan para…
+      </PortalSectionTitle>
+      <PortalCard padding={false} className="px-4 py-3.5">
         <div
           className={`grid gap-2 ${
             visibles.length === 2 ? "grid-cols-2" : "grid-cols-3"
           }`}
         >
-          {visibles.map((a, i) => {
-            const dias = diasHastaFecha(a.fecha, ahora);
-            const color = colorAnillo(a.hecho, dias);
-            const ventana = a.ventana ?? VENTANA_DEFAULT;
-            const value = a.hecho
-              ? 100
-              : dias < 0
-                ? 100
-                : Math.min(
-                    100,
-                    Math.max(8, Math.round(((ventana - dias) / ventana) * 100))
-                  );
-            return (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => onAbrir?.(a)}
-                className="flex flex-col items-center px-0.5 py-1 text-center active:scale-[0.98] transition-transform"
-              >
-                <p className="text-[clamp(11px,3.2vw,13px)] font-medium text-[var(--portal-text-secondary)] leading-none mb-2">
-                  {etiquetaCorta(a.id)}
-                </p>
-                <PortalRingProgress
-                  size={104}
-                  stroke={15}
-                  box="clamp(72px, 24vw, 104px)"
-                  value={value}
-                  max={100}
-                  color={color.trazo}
-                  arc="gauge"
-                  delayMs={i * 90}
-                  aria-label={`${etiquetaCorta(a.id)} · ${
-                    a.hecho ? "listo" : `${Math.max(0, dias)} días`
-                  }`}
-                >
-                  {a.hecho ? (
-                    <svg
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={PORTAL_URGENCIA.ok}
-                      strokeWidth="2.6"
-                      aria-hidden
-                    >
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                  ) : (
-                    <>
-                      <span
-                        className="font-bold tabular-nums tracking-tight"
-                        style={{ color: color.texto, fontSize: "clamp(18px, 5.5vw, 26px)" }}
-                      >
-                        {Math.max(0, dias)}
-                      </span>
-                      <span
-                        className="mt-0.5 font-medium"
-                        style={{
-                          color: color.texto,
-                          fontSize: "clamp(11px, 3.2vw, 13px)",
-                        }}
-                      >
-                        días
-                      </span>
-                    </>
-                  )}
-                </PortalRingProgress>
-                <p className="mt-1.5 text-[clamp(11px,3.2vw,13px)] font-semibold text-[var(--portal-text-secondary)] leading-none">
-                  {fmtDiaMesCorto(a.fecha)}
-                </p>
-              </button>
-            );
-          })}
+          {visibles.map((a, i) => (
+            <VelocimetroPlazo key={a.id} anillo={a} indice={i} ahora={ahora} onAbrir={onAbrir} />
+          ))}
         </div>
       </PortalCard>
     </section>
+  );
+}
+
+function VelocimetroPlazo({
+  anillo,
+  indice,
+  ahora,
+  onAbrir,
+}: {
+  anillo: AnilloPlazo;
+  indice: number;
+  ahora: Date;
+  onAbrir?: (anillo: AnilloPlazo) => void;
+}) {
+  const { ref, visible } = useEnVista<HTMLButtonElement>();
+  const dias = diasHastaFecha(anillo.fecha, ahora);
+  const color = colorAnillo(anillo.hecho, dias);
+  const ventana = anillo.ventana ?? VENTANA_DEFAULT;
+  const value = anillo.hecho
+    ? 100
+    : dias < 0
+      ? 100
+      : Math.min(100, Math.max(8, Math.round(((ventana - dias) / ventana) * 100)));
+  const delayMs = indice * 100;
+  const diasFinal = Math.max(0, dias);
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={() => onAbrir?.(anillo)}
+      className="flex flex-col items-center px-0.5 py-1 text-center active:scale-[0.98] transition-transform"
+    >
+      <p className="text-[clamp(11px,3.2vw,13px)] font-medium text-[var(--portal-text-secondary)] leading-none mb-2">
+        {etiquetaCorta(anillo.id)}
+      </p>
+      <PortalRingProgress
+        size={104}
+        stroke={15}
+        box="clamp(72px, 24vw, 104px)"
+        value={value}
+        max={100}
+        color={color.trazo}
+        arc="gauge"
+        delayMs={delayMs}
+        enPantalla={visible}
+        aria-label={`${etiquetaCorta(anillo.id)} · ${anillo.hecho ? "listo" : `${diasFinal} días`}`}
+      >
+        {anillo.hecho ? (
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={PORTAL_URGENCIA.ok}
+            strokeWidth="2.6"
+            aria-hidden
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        ) : (
+          <>
+            <NumeroDias valor={diasFinal} delayMs={delayMs} visible={visible} color={color.texto} />
+            <span
+              className="mt-0.5 font-medium"
+              style={{
+                color: color.texto,
+                fontSize: "clamp(11px, 3.2vw, 13px)",
+              }}
+            >
+              días
+            </span>
+          </>
+        )}
+      </PortalRingProgress>
+      <p className="mt-1.5 text-[clamp(11px,3.2vw,13px)] font-semibold text-[var(--portal-text-secondary)] leading-none">
+        {fmtDiaMesCorto(anillo.fecha)}
+      </p>
+    </button>
+  );
+}
+
+function NumeroDias({
+  valor,
+  delayMs,
+  visible,
+  color,
+}: {
+  valor: number;
+  delayMs: number;
+  visible: boolean;
+  color: string;
+}) {
+  const reduce = usePrefersReducedMotion();
+  const [n, setN] = useState(0);
+  const fase = useRef<"fuera" | "animando" | "lista">("fuera");
+
+  useEffect(() => {
+    const quieto = reduce || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (quieto) {
+      fase.current = "lista";
+      setN(valor);
+      return;
+    }
+    if (!visible) {
+      fase.current = "fuera";
+      setN(0);
+      return;
+    }
+    if (fase.current === "lista") {
+      setN(valor);
+      return;
+    }
+    fase.current = "animando";
+    const objetivo = valor;
+    const t0 = performance.now() + delayMs;
+    let raf = 0;
+    const step = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / ANILLO_MS));
+      setN(Math.round(objetivo * curvaAnillo(p)));
+      if (p < 1) raf = requestAnimationFrame(step);
+      else fase.current = "lista";
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [visible, reduce, delayMs, valor]);
+
+  return (
+    <span
+      className="inline-grid place-items-center font-bold tabular-nums tracking-tight"
+      style={{ color, fontSize: "clamp(18px, 5.5vw, 26px)", fontVariantNumeric: "tabular-nums" }}
+      aria-hidden
+    >
+      <span className="invisible col-start-1 row-start-1">{valor}</span>
+      <span className="col-start-1 row-start-1">{n}</span>
+    </span>
   );
 }

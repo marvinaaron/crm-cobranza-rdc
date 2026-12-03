@@ -70,14 +70,16 @@ function claveMesActual(): string {
 /** Siguiente estado en el ciclo (avance rápido desde el swipe). */
 function siguienteEstado(e: EstadoEncargo): EstadoEncargo {
   const i = ESTADOS_ENCARGO.indexOf(e);
+  if (i < 0) return "recibido";
   return ESTADOS_ENCARGO[(i + 1) % ESTADOS_ENCARGO.length];
 }
 
 /** Color del anillo de progreso según el estado del encargo. */
 const ANILLO_STROKE: Record<EstadoEncargo, string> = {
-  recibido: "#94a3b8", // slate-400
-  en_proceso: "#f59e0b", // amber-500
-  listo: "#10b981", // emerald-500
+  recibido: "#2563eb",
+  en_proceso: "#e67e22",
+  listo: "#10b981",
+  con_error: "#FF3B30",
 };
 
 /** Anillo de progreso circular con el número de paso al centro. */
@@ -356,6 +358,7 @@ export default function EncargosAdminPage() {
     crearEncargo,
     crearPendienteDesdeEncargo,
     actualizarEstadoEncargo,
+    rebotarEncargo,
     guardarEntregasEncargo,
     liberarArchivosMes,
     eliminarEncargo,
@@ -522,10 +525,13 @@ export default function EncargosAdminPage() {
     });
   }
 
-  async function buildEntregas(): Promise<EntregaEncargo[]> {
+  async function buildEntregas(enc: Encargo): Promise<EntregaEncargo[]> {
     const out: EntregaEncargo[] = [];
     for (const d of draft) {
-      if (!d.folio.trim()) continue;
+      const tieneArchivos = d.existentes.length + d.nuevos.length > 0;
+      if (enc.tipo === "factura") {
+        if (!d.folio.trim()) continue;
+      } else if (!tieneArchivos) continue;
       const archivos: ArchivoEncargo[] = [...d.existentes];
       for (const f of d.nuevos) {
         const adj = await subirArchivoAdmin(f);
@@ -533,18 +539,27 @@ export default function EncargosAdminPage() {
       }
       out.push({
         id: d.id,
-        folio: d.folio.trim(),
+        folio: d.folio.trim() || "Documento",
         archivos: archivos.length ? archivos : undefined,
       });
     }
     return out;
   }
 
-  async function guardarRespuesta(enc: Encargo, marcarListo: boolean) {
+  function rebotar(enc: Encargo, nota: string) {
+    const actualizado = rebotarEncargo(enc.id, nota);
+    if (!actualizado) return;
+    void notify({
+      titulo: "Solicitud rebotada",
+      mensaje: "El cliente la ve en Con error y puede corregirla.",
+    });
+  }
+
+  async function guardarRespuesta(enc: Encargo, marcarListo: boolean, porCorreo = false) {
     setGuardandoEntrega(true);
     try {
-      const entregas = await buildEntregas();
-      guardarEntregasEncargo(enc.id, entregas, { marcarListo });
+      const entregas = porCorreo && marcarListo ? [] : await buildEntregas(enc);
+      guardarEntregasEncargo(enc.id, entregas, { marcarListo, enviadaPorCorreo: porCorreo });
       void notify({
         titulo: marcarListo ? "Encargo listo" : "Respuesta guardada",
         mensaje: marcarListo
@@ -841,7 +856,8 @@ export default function EncargosAdminPage() {
             onArchivos={setArchivosEntrega}
             onAgregar={agregarEntrega}
             onQuitar={quitarEntrega}
-            onGuardar={(listo) => void guardarRespuesta(encDetalle, listo)}
+            onGuardar={(listo, porCorreo) => void guardarRespuesta(encDetalle, listo, porCorreo)}
+            onRebotar={(nota) => rebotar(encDetalle, nota)}
             onEliminar={() => void handleEliminar(encDetalle)}
             yaEnPendientes={!!pendienteDeEncargo(pendientes, encDetalle.id)}
             onJalarPendiente={() => handleJalarPendiente(encDetalle)}
@@ -866,6 +882,7 @@ function DetalleEncargo({
   onAgregar,
   onQuitar,
   onGuardar,
+  onRebotar,
   onEliminar,
   yaEnPendientes,
   onJalarPendiente,
@@ -880,7 +897,8 @@ function DetalleEncargo({
   onArchivos: (id: string, files: FileList | null) => void;
   onAgregar: () => void;
   onQuitar: (id: string) => void;
-  onGuardar: (marcarListo: boolean) => void;
+  onGuardar: (marcarListo: boolean, porCorreo: boolean) => void;
+  onRebotar: (nota: string) => void;
   onEliminar: () => void;
   yaEnPendientes: boolean;
   onJalarPendiente: () => void;
@@ -888,6 +906,9 @@ function DetalleEncargo({
   const meta = ESTADO_ENCARGO_META[enc.estado];
   const prog = progresoEncargo(enc.estado);
   const [arrastrandoSobre, setArrastrandoSobre] = useState<string | null>(null);
+  const [rebotando, setRebotando] = useState(false);
+  const [notaRebote, setNotaRebote] = useState(enc.notaRebote ?? "");
+  const [porCorreo, setPorCorreo] = useState(Boolean(enc.enviadaPorCorreo));
   const solicitud = solicitudClientePorGrupo(enc);
   const hayPedido =
     solicitud.length > 0 ||
@@ -997,6 +1018,50 @@ function DetalleEncargo({
                 style={{ width: `${prog.pct}%` }}
               />
             </div>
+            {enc.estado === "con_error" && enc.notaRebote ? (
+              <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">
+                Nota enviada: {enc.notaRebote}
+              </p>
+            ) : null}
+            {rebotando ? (
+              <div className="mt-2 space-y-2">
+                <textarea
+                  value={notaRebote}
+                  onChange={(e) => setNotaRebote(e.target.value)}
+                  placeholder="Nota para el cliente (obligatoria)"
+                  rows={3}
+                  className="w-full rounded-xl border border-red-200 px-3 py-2 text-sm text-slate-800"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRebotando(false)}
+                    className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-500"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!notaRebote.trim()}
+                    onClick={() => {
+                      onRebotar(notaRebote.trim());
+                      setRebotando(false);
+                    }}
+                    className="flex-1 rounded-xl bg-[#FF3B30] py-2 text-xs font-black text-white disabled:opacity-40"
+                  >
+                    Rebotar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setRebotando(true)}
+                className="mt-2 rounded-full px-3 py-1.5 text-[11px] font-black text-[#FF3B30] ring-1 ring-[#ffd6d3]"
+              >
+                Rebotar
+              </button>
+            )}
           </div>
 
           {/* Lo que pide el cliente (estilo conversación por factura) */}
@@ -1198,15 +1263,28 @@ function DetalleEncargo({
                 />
                 <label
                   className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-bold cursor-pointer hover:bg-slate-200 shrink-0"
-                  title="Selecciona o arrastra archivos PDF/XML aquí"
+                  title={enc.tipo === "factura" ? "Selecciona o arrastra PDF y XML" : "Selecciona o arrastra un PDF"}
                 >
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  {arrastrandoSobre === d.id ? "Suelta aquí" : "PDF/XML"}
+                  {arrastrandoSobre === d.id ? "Suelta aquí" : enc.tipo === "factura" ? "PDF/XML" : "PDF"}
                   <input
                     type="file"
-                    accept=".pdf,.xml,application/pdf,text/xml,application/xml"
+                    accept={enc.tipo === "factura" ? ".pdf,.xml,application/pdf,text/xml,application/xml" : ".pdf,application/pdf"}
                     multiple
-                    onChange={(e) => onArchivos(d.id, e.target.files)}
+                    onChange={(e) => {
+                      const files = e.target.files;
+                      if (!files || enc.tipo === "factura") {
+                        onArchivos(d.id, files);
+                        return;
+                      }
+                      const dt = new DataTransfer();
+                      Array.from(files).forEach((f) => {
+                        if (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")) {
+                          dt.items.add(f);
+                        }
+                      });
+                      onArchivos(d.id, dt.files);
+                    }}
                     className="hidden"
                   />
                 </label>
@@ -1234,11 +1312,20 @@ function DetalleEncargo({
             + Agregar otra factura
           </button>
 
+          <label className="flex items-center gap-2 pt-1 text-[13px] font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              checked={porCorreo}
+              onChange={(e) => setPorCorreo(e.target.checked)}
+            />
+            Enviada por correo
+          </label>
+
           <div className="flex gap-2 pt-1">
             <button
               type="button"
               disabled={guardando}
-              onClick={() => onGuardar(false)}
+              onClick={() => onGuardar(false, false)}
               className="flex-1 py-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             >
               Guardar
@@ -1246,10 +1333,10 @@ function DetalleEncargo({
             <button
               type="button"
               disabled={guardando}
-              onClick={() => onGuardar(true)}
+              onClick={() => onGuardar(true, porCorreo)}
               className="flex-[2] py-3 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-700 disabled:opacity-50"
             >
-              {guardando ? "Guardando…" : "Guardar y marcar listo"}
+              {guardando ? "Guardando…" : "Guardar y completar"}
             </button>
           </div>
         </div>

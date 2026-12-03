@@ -8,6 +8,11 @@ import {
   leerCrmEstadoCompleto,
 } from "@/lib/supabase/crm-estado-db";
 import { esClaveEstadoMx } from "@/lib/estados-mx";
+import {
+  colorPortadaValido,
+  tipoPortadaValido,
+  type TipoPortada,
+} from "@/lib/portal/portada";
 
 /**
  * Perfil personal del cliente del portal. Vive en `user_metadata` del
@@ -22,6 +27,11 @@ export type PerfilCliente = {
   notas?: string;
   avatarPath?: string;
   avatarUrl?: string;
+  /** default | mes | propia | color | ninguna. default si no eligió. */
+  portadaTipo?: TipoPortada;
+  portadaColor?: string;
+  portadaPropiaUrl?: string;
+  portadaPropiaPath?: string;
   /** Marca legacy: si está, no la borramos del user_metadata. */
   requiereCambioClave?: boolean;
 };
@@ -39,6 +49,12 @@ function leerPerfil(user: { user_metadata?: unknown }): PerfilCliente {
     avatarPath:
       typeof m.avatarPath === "string" ? m.avatarPath : undefined,
     avatarUrl: typeof m.avatarUrl === "string" ? m.avatarUrl : undefined,
+    portadaTipo: tipoPortadaValido(m.portadaTipo) ? m.portadaTipo : undefined,
+    portadaColor: colorPortadaValido(m.portadaColor) ? m.portadaColor : undefined,
+    portadaPropiaUrl:
+      typeof m.portadaPropiaUrl === "string" ? m.portadaPropiaUrl : undefined,
+    portadaPropiaPath:
+      typeof m.portadaPropiaPath === "string" ? m.portadaPropiaPath : undefined,
     requiereCambioClave: m.requiereCambioClave === true ? true : undefined,
   };
 }
@@ -128,7 +144,13 @@ export async function PUT(request: NextRequest) {
     estado: estadoEnviado,
     telefono: limpiar(body.telefono),
     notas: limpiar(body.notas),
-    // avatarPath/avatarUrl no se tocan acá, eso es vía /foto
+    portadaTipo: tipoPortadaValido(body.portadaTipo)
+      ? body.portadaTipo
+      : previo.portadaTipo ?? "default",
+    portadaColor: colorPortadaValido(body.portadaColor)
+      ? body.portadaColor
+      : previo.portadaColor,
+    // avatar y la foto propia se tocan en sus rutas, no aquí
   };
 
   const admin = getSupabaseAdmin();

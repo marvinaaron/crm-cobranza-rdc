@@ -33,7 +33,11 @@ function enHorarioLaboral(ahora: Date): boolean {
   return hora >= 9 && hora < 18;
 }
 
-export default function PortalInicioContadorCard() {
+export default function PortalInicioContadorCard({
+  conTitulo = true,
+}: {
+  conTitulo?: boolean;
+} = {}) {
   const { contador, cargando } = usePortalContadorAsignado();
   const { cliente } = usePortalAuth();
   const { perfil } = usePortalPerfil();
@@ -75,27 +79,7 @@ export default function PortalInicioContadorCard() {
     `Duda – ${nombreCliente} – ${rfc || "sin RFC"}`
   )}`;
 
-  return (
-    <section className="px-1">
-      <PortalSectionTitle
-        icon={
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden
-          >
-            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        }
-      >
-        Tu contador
-      </PortalSectionTitle>
-
+  const tarjeta = (
       <div className="rounded-[20px] bg-white p-4 shadow-[var(--portal-shadow-card)] dark:bg-[#2c2c2e]">
         <div className="flex items-start gap-3">
           <div className="relative h-[52px] w-[52px] shrink-0">
@@ -189,6 +173,31 @@ export default function PortalInicioContadorCard() {
           </a>
         </div>
       </div>
+  );
+
+  if (!conTitulo) return tarjeta;
+
+  return (
+    <section className="px-1">
+      <PortalSectionTitle
+        icon={
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+          >
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        }
+      >
+        Tu contador
+      </PortalSectionTitle>
+      {tarjeta}
     </section>
   );
 }

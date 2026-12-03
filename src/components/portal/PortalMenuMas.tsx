@@ -3,6 +3,7 @@
 import {
   forwardRef,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -34,11 +35,16 @@ import { periodoCorrido } from "@/lib/portal/href-declaraciones";
 import { ACCEPT_COMPROBANTE, prepararArchivoComprobante } from "@/lib/archivos";
 import { isoHoy } from "@/lib/pendientes";
 import { useClientes } from "@/context/ClientesContext";
+import { useScrollLock } from "@/hooks/useScrollLock";
+import PortalMisSolicitudes, { datosCorreccion } from "@/components/portal/PortalMisSolicitudes";
+import IconoSolicitud from "@/components/portal/IconoSolicitud";
+import { claseEncargoPortal, solicitudActiva, type Encargo } from "@/lib/encargos";
 import PortalCelebracionPago from "@/components/portal/PortalCelebracionPago";
 import PortalSectionTitle from "@/components/portal/ui/PortalSectionTitle";
-import { CLASE_PULSO, BrilloBoton, EstilosPulso } from "@/components/portal/BotonPulso";
+import { CLASE_PULSO } from "@/components/portal/BotonPulso";
 import {
   CalendarClock,
+  Camera,
   FileText,
   PenLine,
   ShieldCheck,
@@ -158,6 +164,39 @@ function lineasVencidas(
   return lista;
 }
 
+function CampoCrece({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+  className,
+}: {
+  value: string;
+  onChange: (valor: string) => void;
+  placeholder: string;
+  ariaLabel: string;
+  className: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      rows={2}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      className={className}
+    />
+  );
+}
+
 const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
   function PortalMenuMas({ cliente }, ref) {
     const {
@@ -165,6 +204,7 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
       subirComprobantePagoCategoria,
       getCumplimientoPeriodo,
       crearEncargo,
+      editarEncargo,
       crearPendiente,
       encargos,
       pendientes,
@@ -186,6 +226,9 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
     const [facturaIntentada, setFacturaIntentada] = useState(false);
     const [notaOtro, setNotaOtro] = useState("");
     const [aviso, setAviso] = useState<string | null>(null);
+    const [pestana, setPestana] = useState<"nueva" | "mias">("nueva");
+    const [corrigiendoId, setCorrigiendoId] = useState<string | null>(null);
+    useScrollLock(hoja != null);
     const [opinionOk, setOpinionOk] = useState(false);
     const periodosHonorarios = useRef<Periodo[]>([]);
     const impuestoElegido = useRef<ImpuestoPendiente | null>(null);
@@ -243,6 +286,9 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
         setDescripcionFactura("");
         setFacturaIntentada(false);
         setNotaOtro("");
+        setOpinionOk(false);
+        setPestana("nueva");
+        setCorrigiendoId(null);
         setHoja("solicitudes");
       },
     }));
@@ -318,6 +364,18 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
     const faltaCliente = facturaIntentada && !clienteFactura.trim();
     const faltaDescripcion = facturaIntentada && !descripcionFactura.trim();
 
+    const terminarReenvio = () => {
+      setCorrigiendoId(null);
+      setPestana("mias");
+      setMontoFactura("");
+      setClienteFactura("");
+      setDescripcionFactura("");
+      setFacturaIntentada(false);
+      setNotaOtro("");
+      setOpinionOk(false);
+      setAviso(null);
+    };
+
     const pedirFactura = () => {
       if (!cliente) return;
       if (!facturaLista) {
@@ -327,12 +385,42 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
       const monto = montoFactura.trim();
       const quien = clienteFactura.trim();
       const detalle = descripcionFactura.trim();
+      const nota = `Importe: $${monto}\nCliente: ${quien}\nDescripción: ${detalle}`;
+      const titulo = `Factura · ${quien} · $${monto}`;
+      if (corrigiendoId) {
+        editarEncargo(corrigiendoId, {
+          titulo,
+          tipo: "factura",
+          nota,
+          cantidadFacturas: 1,
+          facturaImporteDepositado: parseMontoInput(monto),
+          facturaReceptor: quien,
+          editadoPor: "cliente",
+          reenvio: true,
+        });
+        terminarReenvio();
+        return;
+      }
       crearEncargo({
         clienteId: cliente.id,
-        titulo: `Factura · ${quien} · $${monto}`,
+        titulo,
         tipo: "factura",
-        nota: `Importe: $${monto}\nCliente: ${quien}\nDescripción: ${detalle}`,
+        nota,
+        cantidadFacturas: 1,
+        facturaImporteDepositado: parseMontoInput(monto),
+        facturaReceptor: quien,
         creadoPor: "cliente",
+      });
+      void fetch("/api/portal/solicitud-factura", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cliente: cliente.razonSocial,
+          rfc: cliente.rfc,
+          facturarA: quien,
+          importe: monto,
+          descripcion: detalle,
+        }),
       });
       setAviso("Listo. Tu contador ya tiene la solicitud de factura.");
       setMontoFactura("");
@@ -343,6 +431,24 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
 
     const pedirLinea = (linea: LineaVencida) => {
       if (!cliente) return;
+      const nota = [
+        linea.clave,
+        `RFC: ${cliente.rfc}`,
+        `Obligación: ${linea.etiqueta}`,
+        `Periodo: ${linea.mes}`,
+        "Estado: Solicitada",
+      ].join("\n");
+      if (corrigiendoId) {
+        editarEncargo(corrigiendoId, {
+          titulo: linea.titulo,
+          tipo: "documento",
+          nota,
+          editadoPor: "cliente",
+          reenvio: true,
+        });
+        terminarReenvio();
+        return;
+      }
       const ya = encargos.some(
         (e) => e.clienteId === cliente.id && (e.nota ?? "").includes(linea.clave)
       );
@@ -354,13 +460,7 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
         clienteId: cliente.id,
         titulo: linea.titulo,
         tipo: "documento",
-        nota: [
-          linea.clave,
-          `RFC: ${cliente.rfc}`,
-          `Obligación: ${linea.etiqueta}`,
-          `Periodo: ${linea.mes}`,
-          "Estado: Solicitada",
-        ].join("\n"),
+        nota,
         creadoPor: "cliente",
       });
       const hoy = isoHoy();
@@ -385,6 +485,17 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
 
     const pedirOpinion = () => {
       if (!cliente || !opinionOk) return;
+      if (corrigiendoId) {
+        editarEncargo(corrigiendoId, {
+          titulo: "Opinión de cumplimiento pública",
+          tipo: "documento",
+          nota: `opinion-publica-solicitud\nEstado: Solicitada\n${new Date().toISOString()}`,
+          editadoPor: "cliente",
+          reenvio: true,
+        });
+        terminarReenvio();
+        return;
+      }
       const ya = encargos.some(
         (e) =>
           e.clienteId === cliente.id &&
@@ -421,6 +532,17 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
       if (!cliente) return;
       const detalle = notaOtro.trim();
       if (!detalle) return;
+      if (corrigiendoId) {
+        editarEncargo(corrigiendoId, {
+          titulo: "Otro",
+          tipo: "documento",
+          nota: detalle,
+          editadoPor: "cliente",
+          reenvio: true,
+        });
+        terminarReenvio();
+        return;
+      }
       const encargo = crearEncargo({
         clienteId: cliente.id,
         titulo: "Otro",
@@ -450,10 +572,50 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
         )
       : false;
 
+    const empezarCorreccion = (enc: Encargo) => {
+      const datos = datosCorreccion(enc);
+      const clase = claseEncargoPortal(enc);
+      setCorrigiendoId(enc.id);
+      setPestana("nueva");
+      setAviso(null);
+      setFacturaIntentada(false);
+      if (clase === "factura") {
+        setMontoFactura(datos.monto);
+        setClienteFactura(datos.cliente);
+        setDescripcionFactura(datos.descripcion);
+      } else if (clase === "opinion") {
+        setOpinionOk(true);
+      } else if (clase === "otro") {
+        setNotaOtro(datos.nota);
+      }
+    };
+
+    const reenviarIgual = () => {
+      if (!corrigiendoId) return;
+      const enc = encargos.find((e) => e.id === corrigiendoId);
+      if (!enc) return;
+      editarEncargo(enc.id, {
+        titulo: enc.titulo,
+        tipo: enc.tipo,
+        nota: enc.nota,
+        cantidadFacturas: enc.cantidadFacturas,
+        facturaImporteDepositado: enc.facturaImporteDepositado,
+        facturaReceptor: enc.facturaReceptor,
+        editadoPor: "cliente",
+        reenvio: true,
+      });
+      terminarReenvio();
+    };
+
+    const activas = cliente
+      ? encargos.filter((e) => e.clienteId === cliente.id && solicitudActiva(e)).length
+      : 0;
+
     const cerrar = () => {
       setHoja(null);
       setError(null);
       setAviso(null);
+      setCorrigiendoId(null);
     };
 
     const marco = (titulo: string, cuerpo: ReactNode) => (
@@ -483,10 +645,19 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                     </button>
                   )
                 : null}
-              {hoja === "meses"
-                ? marco(
-                    "¿Qué meses cubre este pago?",
-                    <>
+              {hoja === "meses" ? (
+                <div className="fixed inset-0 z-[80] flex items-end bg-slate-950/40">
+                  <button
+                    type="button"
+                    className="absolute inset-0"
+                    aria-label="Cerrar"
+                    onClick={cerrar}
+                  />
+                  <div className="relative w-full rounded-t-[20px] bg-white p-5 shadow-xl">
+                    <p className="text-[17px] font-bold text-[#1a164d]">
+                      ¿Qué meses cubre este pago?
+                    </p>
+                    <div className="mt-3">
                       <ul className="space-y-2">
                         {meses.map((m) => {
                           const clave = `${m.periodo.anio}-${m.periodo.mes}`;
@@ -522,14 +693,15 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                         type="button"
                         disabled={marcados.length === 0 || ocupado}
                         onClick={continuarMeses}
-                        className={`${CLASE_PULSO} relative mt-3 flex h-12 w-full items-center justify-center overflow-hidden rounded-[14px] bg-[#1a164d] text-[15px] font-semibold text-white disabled:opacity-45`}
+                        className={`${CLASE_PULSO} mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#1a164d] text-[15px] font-semibold text-white disabled:opacity-45`}
                       >
-                        Continuar
-                        <BrilloBoton />
+                        <Camera size={18} strokeWidth={2} aria-hidden />
+                        Subir Comprobante
                       </button>
-                    </>
-                  )
-                : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
               {hoja === "impuestos"
                 ? marco(
                     "¿Qué pagaste?",
@@ -564,33 +736,92 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                     onClick={cerrar}
                   />
                   <div
-                    className="rdc-sheet-anim rdc-sheet-up relative flex w-full flex-col overflow-hidden bg-[#f5f5f9]"
+                    className="rdc-sheet-anim rdc-sheet-up relative flex w-full flex-col overflow-hidden bg-[#f5f5f9] dark:bg-[#0f0e1a]"
                     style={{ height: "calc(100dvh - 40px)" }}
                   >
                     <div className="rdc-sheet-handle mt-2.5 shrink-0" aria-hidden />
-                    <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-2 pt-3">
-                      <h2
-                        id="solicitudes-titulo"
-                        className="pt-1 text-[22px] font-bold leading-tight text-[#1a164d]"
-                      >
-                        Solicitudes
-                      </h2>
+                    <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <IconoSolicitud
+                          animar
+                          size={22}
+                          strokeWidth={1.75}
+                          className="shrink-0 text-[#1a164d] dark:text-white"
+                        />
+                        <h2
+                          id="solicitudes-titulo"
+                          className="truncate text-[22px] font-bold leading-tight tracking-tight text-[#1a164d] dark:text-white"
+                        >
+                          Solicitudes
+                        </h2>
+                      </div>
                       <button
                         type="button"
                         onClick={cerrar}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[18px] text-[#6b6b85]"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[18px] text-[#6b6b85] dark:bg-[#1a1930] dark:text-white"
                         aria-label="Cerrar"
                       >
                         ×
                       </button>
                     </div>
-                    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
+                    <div className="shrink-0 px-4 pb-3">
+                      <div className="flex rounded-[14px] bg-[#e9e9f1] p-1 dark:bg-[#1a1930]">
+                        {([
+                          ["nueva", "Nueva solicitud"],
+                          ["mias", "Mis solicitudes"],
+                        ] as const).map(([id, etiqueta]) => {
+                          const on = pestana === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => setPestana(id)}
+                              className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-[13px] font-semibold ${
+                                on
+                                  ? "bg-white text-[#1a164d] shadow-[0_1px_3px_rgba(26,22,77,0.12)]"
+                                  : "bg-transparent text-[#6b6b88]"
+                              }`}
+                              style={{ WebkitTapHighlightColor: "transparent" }}
+                            >
+                              {etiqueta}
+                              {id === "mias" && activas > 0 ? (
+                                <span className="inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-bold leading-none text-white">
+                                  {activas > 99 ? "99" : activas}
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div
+                      className="min-h-0 flex-1 overflow-y-auto overscroll-none px-4 pb-8"
+                      style={{ overscrollBehavior: "none" }}
+                    >
+                      {pestana === "mias" && cliente ? (
+                        <PortalMisSolicitudes clienteId={cliente.id} onCorregir={empezarCorreccion} />
+                      ) : (
+                      <div className="space-y-5">
+                      {corrigiendoId ? (
+                        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#eef0f4] bg-white px-3 py-2 dark:border-[#2a2944] dark:bg-[#1a1930]">
+                          <p className="text-[13px] font-semibold text-[#1a164d] dark:text-white">
+                            Corrige los datos y vuelve a enviarla.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={reenviarIgual}
+                            className="shrink-0 text-[13px] font-semibold text-[#1a164d] underline dark:text-white"
+                          >
+                            Reenviar
+                          </button>
+                        </div>
+                      ) : null}
                       <section>
                         <PortalSectionTitle icon={<FileText size={16} strokeWidth={2} />}>
                           Factura
                         </PortalSectionTitle>
-                        <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)]">
-                          <p className="text-center text-[13px] font-medium text-[#8a8aa0]">Importe</p>
+                        <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)] dark:border-[#2a2944] dark:bg-[#1a1930]">
+                          <p className="text-center text-[13px] font-medium text-[#8a8aa0]">Importe Subtotal</p>
                           <div className={faltaImporte ? "rounded-[12px] ring-1 ring-[#e7a3a3]" : ""}>
                             <ImporteGrande
                               value={montoFactura}
@@ -613,7 +844,7 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                               maxLength={20}
                               placeholder="Cliente"
                               aria-label="Cliente"
-                              className="min-w-0 flex-1 bg-transparent text-[15px] font-medium text-[#1a164d] outline-none placeholder:text-[#b0b0c0]"
+                              className="min-w-0 flex-1 bg-transparent text-[15px] font-medium text-[#1a164d] outline-none placeholder:text-[#b0b0c0] dark:text-white"
                             />
                           </label>
                           {faltaCliente ? (
@@ -625,14 +856,12 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                             }`}
                           >
                             <PenLine className="mt-0.5 shrink-0 text-[#8a8aa0]" size={18} strokeWidth={2} aria-hidden />
-                            <textarea
+                            <CampoCrece
                               value={descripcionFactura}
-                              onChange={(e) => setDescripcionFactura(e.target.value.slice(0, 80))}
-                              maxLength={80}
-                              rows={2}
+                              onChange={setDescripcionFactura}
                               placeholder="Descripción"
-                              aria-label="Descripción"
-                              className="min-h-[40px] min-w-0 flex-1 resize-none bg-transparent text-[15px] leading-5 text-[#1a164d] outline-none placeholder:text-[#b0b0c0]"
+                              ariaLabel="Descripción"
+                              className="min-w-0 flex-1 resize-none overflow-hidden whitespace-pre-wrap bg-transparent text-[15px] leading-5 text-[#1a164d] outline-none placeholder:text-[#b0b0c0] dark:text-white"
                             />
                           </label>
                           {faltaDescripcion ? (
@@ -656,7 +885,7 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                           <PortalSectionTitle icon={<CalendarClock size={16} strokeWidth={2} />}>
                             Línea extemporánea
                           </PortalSectionTitle>
-                          <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)]">
+                          <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)] dark:border-[#2a2944] dark:bg-[#1a1930]">
                             <div className="flex flex-wrap gap-2">
                               {lineas.map((linea) => (
                                 <button
@@ -676,7 +905,7 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                         <PortalSectionTitle icon={<ShieldCheck size={16} strokeWidth={2} />}>
                           Opinión de cumplimiento
                         </PortalSectionTitle>
-                        <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)]">
+                        <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)] dark:border-[#2a2944] dark:bg-[#1a1930]">
                           <label className="flex items-start gap-2 text-[13px] leading-snug text-[#6b6b85]">
                             <input
                               type="checkbox"
@@ -690,7 +919,7 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                           <button
                             type="button"
                             onClick={pedirOpinion}
-                            disabled={!opinionOk || opinionEnTramite}
+                            disabled={!opinionOk || (opinionEnTramite && !corrigiendoId)}
                             className="mt-3 h-11 w-full rounded-[14px] bg-[#1a164d] text-[14px] font-semibold text-white disabled:opacity-45"
                           >
                             {opinionEnTramite
@@ -703,16 +932,15 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                         <PortalSectionTitle icon={<PenLine size={16} strokeWidth={2} />}>
                           Otro
                         </PortalSectionTitle>
-                        <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)]">
+                        <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)] dark:border-[#2a2944] dark:bg-[#1a1930]">
                           <label className="flex items-start gap-2 rounded-[12px] border border-[#eef0f4] px-3 py-3">
                             <PenLine className="mt-0.5 shrink-0 text-[#8a8aa0]" size={18} strokeWidth={2} aria-hidden />
-                            <textarea
+                            <CampoCrece
                               value={notaOtro}
-                              onChange={(e) => setNotaOtro(e.target.value)}
+                              onChange={setNotaOtro}
                               placeholder="Nota"
-                              aria-label="Nota"
-                              rows={3}
-                              className="min-h-[72px] min-w-0 flex-1 resize-none bg-transparent text-[15px] text-[#1a164d] outline-none placeholder:text-[#8a8aa0]"
+                              ariaLabel="Nota"
+                              className="min-w-0 flex-1 resize-none overflow-hidden whitespace-pre-wrap bg-transparent text-[15px] text-[#1a164d] outline-none placeholder:text-[#8a8aa0] dark:text-white"
                             />
                           </label>
                           <button
@@ -726,6 +954,8 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                         </div>
                       </section>
                       {aviso ? <p className="text-[13px] font-semibold text-[#2f9e6b]">{aviso}</p> : null}
+                      </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -738,7 +968,6 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                     </button>
                   )
                 : null}
-              <EstilosPulso />
             </>,
             document.body
           );

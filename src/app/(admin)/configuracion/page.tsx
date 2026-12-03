@@ -17,6 +17,7 @@ import { RETENCION_PDF_CUMPLIMIENTO_MESES, RETENCION_FACTURAS_HONORARIOS_MESES }
 import EquipoPanel from "@/components/admin/EquipoPanel";
 import AdminSeguridadCuenta from "@/components/admin/AdminSeguridadCuenta";
 import AdminPageHeading from "@/components/admin/AdminPageHeading";
+import AdminPortadasMes from "@/components/admin/AdminPortadasMes";
 
 type BackupInfo = {
   nombre: string;
@@ -71,16 +72,17 @@ function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(2)} MB`;
 }
 
-type Tab = "datos" | "equipo" | "seguridad";
+type Tab = "datos" | "equipo" | "seguridad" | "portada";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "equipo", label: "Equipo" },
   { id: "seguridad", label: "Seguridad" },
   { id: "datos", label: "Datos y respaldo" },
+  { id: "portada", label: "Foto del mes" },
 ];
 
 function tabDesdeQuery(raw: string | null): Tab {
-  if (raw === "seguridad" || raw === "datos" || raw === "equipo") return raw;
+  if (raw === "seguridad" || raw === "datos" || raw === "equipo" || raw === "portada") return raw;
   return "equipo";
 }
 
@@ -369,14 +371,18 @@ export default function ConfiguracionPage() {
             ? "Equipo y permisos"
             : tab === "seguridad"
               ? "Seguridad de la cuenta"
-              : "Datos y respaldo"
+              : tab === "portada"
+                ? "Foto del mes"
+                : "Datos y respaldo"
         }
         subtitulo={
           tab === "equipo"
             ? "Administradores del despacho y qué módulos puede usar cada uno."
             : tab === "seguridad"
               ? "Correo de acceso y contraseña del administrador."
-              : "Los datos se guardan en la nube y se sincronizan entre dispositivos."
+              : tab === "portada"
+                ? "La imagen que ven los clientes que eligieron Del mes."
+                : "Los datos se guardan en la nube y se sincronizan entre dispositivos."
         }
       />
 
@@ -400,6 +406,8 @@ export default function ConfiguracionPage() {
       {tab === "equipo" ? <EquipoPanel /> : null}
 
       {tab === "seguridad" ? <AdminSeguridadCuenta /> : null}
+
+      {tab === "portada" ? <AdminPortadasMes /> : null}
 
       {tab === "datos" ? (
       <>
