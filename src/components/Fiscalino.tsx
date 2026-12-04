@@ -22,13 +22,13 @@ export type FiscalinoProps = {
 };
 
 const SRC: Record<FiscalinoMood, string> = {
-  sleeping: "/fiscalino/fiscalino-sleeping.png",
-  happy: "/fiscalino/fiscalino-happy.png",
-  confident: "/fiscalino/fiscalino-confident.png",
-  celebrating: "/fiscalino/fiscalino-celebrating.png",
-  worried: "/fiscalino/fiscalino-worried.png",
-  desperate: "/fiscalino/fiscalino-desperate.png",
-  elegant: "/fiscalino/fiscalino-elegant.png",
+  sleeping: "/fiscalino/fiscalino-sleeping-2.png",
+  happy: "/fiscalino/fiscalino-happy-2.png",
+  confident: "/fiscalino/fiscalino-confident-2.png",
+  celebrating: "/fiscalino/fiscalino-celebrating-2.png",
+  worried: "/fiscalino/fiscalino-worried-2.png",
+  desperate: "/fiscalino/fiscalino-desperate-2.png",
+  elegant: "/fiscalino/fiscalino-elegant-2.png",
 };
 
 const ALT: Record<FiscalinoMood, string> = {

@@ -40,7 +40,9 @@ export default function PwaFlavorGuard() {
       pathname.startsWith("/clientes") ||
       pathname.startsWith("/acceso") ||
       pathname.startsWith("/herramientas") ||
-      pathname.startsWith("/auth")
+      pathname.startsWith("/auth") ||
+      pathname === "/empezar" ||
+      pathname.startsWith("/empezar/")
     ) {
       return;
     }

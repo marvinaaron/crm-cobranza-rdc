@@ -17,7 +17,10 @@ import {
   LineChart,
   PieChart,
   Receipt,
+  Moon,
   Smartphone,
+  Sun,
+  Sunset,
   User,
   Wallet,
 } from "lucide-react";
@@ -100,6 +103,55 @@ function recordatorio(hoy: Date) {
   return `¡Hola! Recuerda que tu declaración de ${MESES[mesDeclara]} vence el 17 de ${MESES[mesVence]}.`;
 }
 
+const FRASES_SALUDO = [
+  "¡Hola! Pásale, aquí no cobramos por entrar… eso viene después 😉",
+  "¡Bienvenido! Yo cuido tus números, tú cuida tu contraseña.",
+  "¡Hola! El SAT no descansa, pero aquí te echamos la mano.",
+];
+const FRASES_CLAVE = [
+  "No estoy viendo… bueno, poquito. ¿Es tu fecha de nacimiento otra vez? 🙈",
+  "Tranquilo, no veo nada. Pero si es '123456', el SAT sí se va a reír.",
+  "Ojos cerrados. Prometo no decirle a nadie que es el nombre de tu perro.",
+  "No veo, no veo… pero ojalá no sea 'contraseña1'.",
+];
+const FRASES_ERROR = [
+  "¡Uy! Esa no era… ¿seguro no la anotaste en un post-it?",
+  "Casi casi. Respira hondo e inténtalo otra vez.",
+  "Esa contraseña no la conozco. ¿La cambiaste y no me avisaste?",
+];
+const FRASES_OK = [
+  "¡Eso! Adentro. Ahora sí, a ver esos números 🎉",
+  "¡Bienvenido! Tus finanzas te estaban esperando.",
+];
+const FRASES_SUENO = [
+  "Zzz… aquí te espero, sin prisa… como el SAT con las devoluciones.",
+  "Zzz… avísame cuando quieras entrar…",
+  "Zzz… soñando con que ya todos declaran a tiempo…",
+];
+
+type ModoFrase = "saludo" | "clave" | "error" | "ok" | "sueno";
+
+function elegir(lista: readonly string[]) {
+  return lista[Math.floor(Math.random() * lista.length)] ?? lista[0];
+}
+
+function fraseDeSaludo(hoy = new Date()) {
+  return recordatorio(hoy) || elegir(FRASES_SALUDO);
+}
+
+function IconoSaludo({ saludo }: { saludo: string }) {
+  if (saludo === "Buenas noches") {
+    return <Moon className="h-[26px] w-[26px] shrink-0 text-[#1c1a4a] dark:text-[#b9b0f0]" strokeWidth={1.75} aria-hidden />;
+  }
+  if (saludo === "Buenas tardes") {
+    return <Sunset className="h-[26px] w-[26px] shrink-0 text-[#FF9F0A]" strokeWidth={1.75} aria-hidden />;
+  }
+  if (saludo === "Buenos días") {
+    return <Sun className="h-[26px] w-[26px] shrink-0 text-[#FFC107]" strokeWidth={1.75} aria-hidden />;
+  }
+  return null;
+}
+
 function IconoSobre({ className }: { className?: string }) {
   return (
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -114,14 +166,6 @@ function IconoCandado({ className }: { className?: string }) {
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
       <rect x="5" y="11" width="14" height="10" rx="2" />
       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
-
-function IconoWhatsApp() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M20.5 3.5A11 11 0 0 0 2.1 17.2L1 23l5.9-1.1A11 11 0 0 0 20.5 3.5zM12 20.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3.5.6.7-3.4-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.7.9-.3.2-.5.1a6.7 6.7 0 0 1-2-1.2 7.4 7.4 0 0 1-1.4-1.7c-.1-.2 0-.4.1-.5l.4-.4.2-.3a.5.5 0 0 0 0-.5c0-.1-.5-1.3-.7-1.7s-.4-.4-.5-.4h-.5a1 1 0 0 0-.7.3 2.9 2.9 0 0 0-.9 2.2 5 5 0 0 0 1.1 2.7 11.4 11.4 0 0 0 4.4 3.9 14 14 0 0 0 1.5.5 3.6 3.6 0 0 0 1.6.1 2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.2-.2-.4-.3z" />
     </svg>
   );
 }
@@ -142,6 +186,46 @@ function FiscalinoFade({ mood, size }: { mood: FiscalinoMood; size: number }) {
     <div style={{ opacity: opaco, transition: "opacity 180ms ease" }}>
       <Fiscalino mood={visto} size={size} />
     </div>
+  );
+}
+
+function FraseTipeo({ texto }: { texto: string }) {
+  const [escrito, setEscrito] = useState("");
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer = 0;
+    const escribir = () => {
+      window.clearInterval(timer);
+      if (mq.matches) {
+        setEscrito(texto);
+        return;
+      }
+      const letras = Array.from(texto);
+      setEscrito("");
+      let i = 0;
+      timer = window.setInterval(() => {
+        i += 1;
+        setEscrito(letras.slice(0, i).join(""));
+        if (i >= letras.length) window.clearInterval(timer);
+      }, 25);
+    };
+    escribir();
+    mq.addEventListener("change", escribir);
+    return () => {
+      window.clearInterval(timer);
+      mq.removeEventListener("change", escribir);
+    };
+  }, [texto]);
+  return (
+    <p className="relative mt-1 line-clamp-3 text-[13px] leading-snug font-semibold text-[#1c1a4a] dark:text-white">
+      <span className="invisible block" aria-hidden>
+        {texto}
+      </span>
+      <span className="absolute inset-0" aria-hidden>
+        {escrito}
+      </span>
+      <span className="sr-only">{texto}</span>
+    </p>
   );
 }
 
@@ -171,7 +255,7 @@ function PanelMarca({ mood, frase }: { mood: FiscalinoMood; frase: string }) {
           <div className="relative mb-16 max-w-[240px] rounded-[18px] border border-[#eef0f4] bg-white px-4 py-3 shadow-[0_8px_24px_rgba(26,22,77,0.08)] dark:border-[#2a2944] dark:bg-[#141326]">
             <span className="absolute top-8 -left-1.5 h-3 w-3 rotate-45 border-b border-l border-[#eef0f4] bg-white dark:border-[#2a2944] dark:bg-[#141326]" />
             <p className="text-[11px] text-[#8a8aa0]">Fiscalino</p>
-            <p className="mt-1 text-[14px] leading-snug font-semibold text-[#1c1a4a] dark:text-white">{frase}</p>
+            <FraseTipeo texto={frase} />
           </div>
         </div>
       </div>
@@ -191,6 +275,11 @@ function LoginForm() {
   const [saludo, setSaludo] = useState("Hola");
   const [frase, setFrase] = useState("¡Hola! En un momento te recuerdo lo que sigue.");
   const [mood, setMood] = useState<FiscalinoMood>("happy");
+  const claveEnFoco = useRef(false);
+  const esperaFraseClave = useRef(0);
+  const modoFrase = useRef<ModoFrase>("saludo");
+  const alDormir = useRef(() => {});
+  const alDespertar = useRef(() => {});
   const turno = useRef<HTMLDivElement>(null);
   const turnoId = useRef<string | null>(null);
   const esperaToken = useRef<((token: string) => void) | null>(null);
@@ -208,7 +297,8 @@ function LoginForm() {
   useEffect(() => {
     const ahora = new Date();
     setSaludo(saludoDeHora(ahora.getHours()));
-    setFrase(recordatorio(ahora));
+    modoFrase.current = "saludo";
+    setFrase(fraseDeSaludo(ahora));
     const guardado = window.localStorage.getItem(CORREO_GUARDADO);
     if (guardado) {
       setEmail(guardado);
@@ -226,12 +316,55 @@ function LoginForm() {
     }
   }, [session, requiereCambioClave, searchParams, destino]);
 
+  function aplicarFrase(modo: ModoFrase, forzar = false) {
+    if (!forzar && modoFrase.current === modo) return;
+    modoFrase.current = modo;
+    if (modo === "saludo") setFrase(fraseDeSaludo());
+    else if (modo === "clave") setFrase(elegir(FRASES_CLAVE));
+    else if (modo === "error") setFrase(elegir(FRASES_ERROR));
+    else if (modo === "ok") setFrase(elegir(FRASES_OK));
+    else setFrase(elegir(FRASES_SUENO));
+  }
+
+  function soltarFraseClave() {
+    window.clearTimeout(esperaFraseClave.current);
+    esperaFraseClave.current = 0;
+  }
+
+  function pedirFraseClave() {
+    if (modoFrase.current === "clave" || esperaFraseClave.current) return;
+    esperaFraseClave.current = window.setTimeout(() => {
+      esperaFraseClave.current = 0;
+      if (!claveEnFoco.current) return;
+      aplicarFrase("clave");
+    }, 200);
+  }
+
+  alDormir.current = () => {
+    if (modoFrase.current === "ok") return;
+    soltarFraseClave();
+    setMood("sleeping");
+    aplicarFrase("sueno");
+  };
+  alDespertar.current = () => {
+    setMood((actual) => {
+      if (actual === "celebrating") return actual;
+      return claveEnFoco.current ? "confident" : "happy";
+    });
+    if (modoFrase.current === "ok") return;
+    if (claveEnFoco.current) pedirFraseClave();
+    else aplicarFrase("saludo", true);
+  };
+
   useEffect(() => {
-    let timer = window.setTimeout(() => setMood("sleeping"), 60_000);
-    const despertar = () => {
+    let timer = window.setTimeout(() => alDormir.current(), 60_000);
+    const despertar = (evento: Event) => {
+      const nodo = evento.target instanceof Node ? evento.target : null;
+      const campo = document.getElementById("campo-clave");
+      if (nodo && campo?.contains(nodo)) claveEnFoco.current = true;
       window.clearTimeout(timer);
-      setMood((actual) => (actual === "celebrating" ? actual : "happy"));
-      timer = window.setTimeout(() => setMood("sleeping"), 60_000);
+      alDespertar.current();
+      timer = window.setTimeout(() => alDormir.current(), 60_000);
     };
     window.addEventListener("pointerdown", despertar);
     window.addEventListener("keydown", despertar);
@@ -295,13 +428,17 @@ function LoginForm() {
       const token = await pedirToken();
       const resultado = await login(email, clave, token);
       if (!resultado.ok) {
+        soltarFraseClave();
         setMood("desperate");
+        aplicarFrase("error", true);
         setError(resultado.mensaje);
         return;
       }
       if (recordar) window.localStorage.setItem(CORREO_GUARDADO, email.trim().toLowerCase());
       else window.localStorage.removeItem(CORREO_GUARDADO);
+      soltarFraseClave();
       setMood("celebrating");
+      aplicarFrase("ok", true);
       await new Promise((resolver) => window.setTimeout(resolver, 800));
       window.location.assign(resultado.requiereCambioClave ? "/portal/cambiar-clave" : destino);
     } finally {
@@ -310,7 +447,7 @@ function LoginForm() {
   }
 
   const claseCampo = (invalido: boolean) =>
-    `flex h-[50px] items-center gap-2 rounded-full border bg-white px-4 transition-shadow dark:bg-[#1a1930] [&:focus-within_.campo-icono]:text-[#1c1a4a] dark:[&:focus-within_.campo-icono]:text-white ${
+    `group flex h-[50px] items-center gap-2 rounded-full border bg-white px-4 transition-shadow dark:bg-[#1a1930] ${
       invalido
         ? "border-[#ffb3ae] shadow-[0_0_0_4px_#fff0ef]"
         : "border-[#eef0f4] focus-within:border-[#1c1a4a] focus-within:shadow-[0_0_0_4px_#e6e8f5] dark:border-[#2a2944]"
@@ -319,16 +456,19 @@ function LoginForm() {
   return (
     <div className="flex min-h-screen bg-[#f5f5f9] dark:bg-[#0f0e1a]">
       <PanelMarca mood={mood} frase={frase} />
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-10">
-        <div className="mb-8 flex items-center justify-center gap-3 lg:hidden">
-          <Logo mark="rdc" variante="auto" alto={60} />
-          <FiscalinoFade mood={mood} size={72} />
+      <main className="flex flex-1 flex-col items-center px-4 pt-[calc(env(safe-area-inset-top)+70px)] pb-10 lg:justify-center lg:py-10">
+        <div className="mb-[22px] flex flex-col items-center lg:hidden">
+          <Logo mark="rdc" variante="auto" alto={32} />
+          <div className="mt-[14px]">
+            <FiscalinoFade mood={mood} size={120} />
+          </div>
         </div>
         <form onSubmit={onSubmit} className="w-full max-w-[380px]">
-          <h1 className="text-[26px] font-bold text-[#1c1a4a] dark:text-white">
-            {saludo} 👋
+          <h1 className="flex items-center justify-center gap-2 text-center text-[26px] font-bold text-[#1c1a4a] lg:justify-start lg:text-left dark:text-white">
+            {saludo}
+            <IconoSaludo saludo={saludo} />
           </h1>
-          <p className="mt-1.5 text-[14px] leading-snug text-[#8a8aa0]">
+          <p className="mt-1.5 text-center text-[14px] leading-snug text-[#8a8aa0] lg:text-left">
             Entra con el correo y la contraseña que te dio tu contador.
           </p>
 
@@ -340,7 +480,7 @@ function LoginForm() {
 
           <div className="mt-6 space-y-3">
             <label className={claseCampo(correoInvalido)}>
-              <IconoSobre className={`campo-icono shrink-0 ${correoInvalido ? "text-[#FF3B30]" : "text-[#8a8aa0]"}`} />
+              <IconoSobre className={`campo-icono shrink-0 ${correoInvalido ? "text-[#FF3B30]" : "text-[#8a8aa0] group-focus-within:!text-[#1c1a4a] dark:group-focus-within:!text-white"}`} />
               <input
                 type="email"
                 required
@@ -363,8 +503,24 @@ function LoginForm() {
               </p>
             ) : null}
             <div>
-              <div className={`${claseCampo(false)} [&>div]:min-w-0 [&>div]:flex-1`}>
-                <IconoCandado className="campo-icono shrink-0 text-[#8a8aa0]" />
+              <div
+                id="campo-clave"
+                className={`${claseCampo(false)} [&>div]:min-w-0 [&>div]:flex-1`}
+                onFocus={() => {
+                  claveEnFoco.current = true;
+                  setMood((actual) => (actual === "celebrating" ? actual : "confident"));
+                  pedirFraseClave();
+                }}
+                onBlur={(e) => {
+                  if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                  claveEnFoco.current = false;
+                  soltarFraseClave();
+                  if (modoFrase.current === "ok") return;
+                  setMood("happy");
+                  aplicarFrase("saludo", true);
+                }}
+              >
+                <IconoCandado className="campo-icono shrink-0 text-[#8a8aa0] group-focus-within:!text-[#1c1a4a] dark:group-focus-within:!text-white" />
                 <PasswordInput
                   value={clave}
                   onChange={setClave}
@@ -378,13 +534,24 @@ function LoginForm() {
             </div>
 
             <div className="flex items-center justify-between gap-3 px-1 pt-1">
-              <label className="flex items-center gap-2 text-[13px] text-[#8a8aa0]">
-                <input
-                  type="checkbox"
-                  checked={recordar}
-                  onChange={(e) => cambiarRecordar(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#1c1a4a]"
-                />
+              <label className="flex items-center gap-2 text-[13px] text-[#4a4a63] dark:text-[#c8c8d8]">
+                <span className="relative h-4 w-4 shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={recordar}
+                    onChange={(e) => cambiarRecordar(e.target.checked)}
+                    className="h-4 w-4 appearance-none rounded-[4px] border border-[#6b6b85] bg-white checked:border-[#1c1a4a] checked:bg-[#1c1a4a] dark:bg-transparent"
+                  />
+                  {recordar ? (
+                    <svg
+                      viewBox="0 0 12 12"
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 m-auto h-2.5 w-2.5 text-white"
+                    >
+                      <path d="M2.2 6.2 4.7 8.7 9.8 3.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : null}
+                </span>
                 Recordarme
               </label>
               <Link href="/portal/recuperar" className="text-[13px] font-semibold text-[#1c1a4a] dark:text-[#d9d7ef]">
@@ -410,18 +577,26 @@ function LoginForm() {
 
           <p className="mt-6 text-[13px] text-[#8a8aa0]">
             ¿Aún no eres cliente?{" "}
-            <a href="https://www.rdcontadores.com/empezar" className="font-semibold text-[#1c1a4a] dark:text-[#d9d7ef]">
+            <a
+              href="https://www.rdcontadores.com/empezar"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#1c1a4a] dark:text-[#d9d7ef]"
+            >
               Cuéntanos qué necesitas ›
             </a>
           </p>
 
-          <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#eef0f4] pt-4 text-[13px] dark:border-[#2a2944]">
-            <span className="text-[#8a8aa0]">🔒 Tus datos están protegidos</span>
+          <div className="mt-6 flex flex-nowrap items-center justify-between gap-2 border-t border-[#eef0f4] pt-4 text-[11px] min-[440px]:text-[13px] dark:border-[#2a2944]">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[#8a8aa0]">
+              <IconoCandado className="h-3.5 w-3.5 shrink-0" />
+              Tus datos están protegidos
+            </span>
             <a
               href={CONTACTO_PUBLICO.whatsapp.buildUrl("Hola, no puedo entrar al portal del cliente.")}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#2f9e6b]"
+              className="inline-flex shrink-0 items-center gap-1 font-semibold whitespace-nowrap text-[#1f9d55]"
             >
-              <IconoWhatsApp />
+              <img src="/whatsapp-logo.webp" alt="" width={18} height={18} className="h-[18px] w-[18px] shrink-0" />
               Escríbele a tu contador
             </a>
           </div>
