@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useClientes } from "@/context/ClientesContext";
-import { esMismoPeriodo, periodoLabel } from "@/lib/clientes";
-import PeriodoSelector from "@/components/PeriodoSelector";
+import { esMismoPeriodo, type Cliente } from "@/lib/clientes";
+import PeriodoSelectorTopBar from "@/components/PeriodoSelectorTopBar";
 import { useScrollLock } from "@/hooks/useScrollLock";
 
 const CalendarIcon = () => (
@@ -30,6 +31,8 @@ type Props = {
   modoFiscal?: boolean;
   /** Color del punto indicador y acento. Admin: violet · Portal: navy. */
   acento?: "violet" | "blue" | "navy";
+  /** Cliente del portal, para los puntos de meses pendientes. */
+  cliente?: Cliente | null;
 };
 
 /**
@@ -40,6 +43,7 @@ type Props = {
 export default function PeriodoSelectorMovil({
   modoFiscal = false,
   acento = "violet",
+  cliente = null,
 }: Props) {
   const { periodo, periodoHoy, periodoFiscalVigente } = useClientes();
 
@@ -96,41 +100,36 @@ export default function PeriodoSelectorMovil({
         )}
       </button>
 
-      {abierto && (
-        <div className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true">
-          <button
-            type="button"
-            aria-label="Cerrar"
-            onClick={cerrar}
-            className={`absolute inset-0 bg-slate-950/40 transition-opacity duration-200 ${
-              visible ? "opacity-100" : "opacity-0"
-            }`}
-          />
-          <div
-            className="absolute left-3 right-3 origin-top"
-            style={{
-              top: "calc(env(safe-area-inset-top) + 60px)",
-              opacity: visible ? 1 : 0,
-              transform: visible
-                ? "translateY(0) scale(1)"
-                : "translateY(-10px) scale(0.96)",
-              transition:
-                "transform 240ms cubic-bezier(0.2,0.9,0.3,1.2), opacity 180ms ease",
-            }}
-          >
-            <div className="mx-auto w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 ring-1 ring-black/5 dark:ring-white/10 shadow-2xl shadow-slate-900/20 overflow-hidden pt-3">
-              <PeriodoSelector modoFiscal={modoFiscal} />
-              <button
-                type="button"
-                onClick={cerrar}
-                className="w-full py-3 text-[12px] font-bold text-slate-500 dark:text-slate-300 border-t border-slate-100 dark:border-white/10 active:bg-slate-50 dark:active:bg-white/5 transition-colors"
-              >
-                Listo · {periodoLabel(periodo)}
-              </button>
+      {abierto &&
+        createPortal(
+          <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true">
+            <button
+              type="button"
+              aria-label="Cerrar"
+              onClick={cerrar}
+              className={`absolute inset-0 bg-slate-950/40 transition-opacity duration-200 ${
+                visible ? "opacity-100" : "opacity-0"
+              }`}
+            />
+            <div
+              className="absolute left-4 right-4 origin-top"
+              style={{
+                top: "calc(env(safe-area-inset-top) + 60px)",
+                opacity: visible ? 1 : 0,
+                transform: visible
+                  ? "translateY(0) scale(1)"
+                  : "translateY(-10px) scale(0.96)",
+                transition:
+                  "transform 240ms cubic-bezier(0.2,0.9,0.3,1.2), opacity 180ms ease",
+              }}
+            >
+              <div className="rounded-[26px] bg-white p-[14px] shadow-[0_8px_24px_rgba(26,22,77,0.12)] dark:border dark:border-[#2a2944] dark:bg-[#1a1930]">
+                <PeriodoSelectorTopBar panel modoFiscal={modoFiscal} onCerrar={cerrar} cliente={cliente} />
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

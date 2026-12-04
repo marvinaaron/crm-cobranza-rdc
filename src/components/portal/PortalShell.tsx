@@ -359,7 +359,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             </Link>
             {(esHacienda || esHonorarios) && (
               <div className={`md:hidden ${overHero ? "text-white [&_button]:text-white [&_svg]:text-white" : ""}`}>
-                <PeriodoSelectorMovil modoFiscal={esHacienda} acento="navy" />
+                <PeriodoSelectorMovil modoFiscal={esHacienda} acento="navy" cliente={cliente} />
               </div>
             )}
           </div>
