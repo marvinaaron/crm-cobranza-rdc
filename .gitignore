@@ -42,3 +42,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# copias locales que no se publican
+.cursor/
+package 2.json
+package-lock 2.json
+* 2.tsx
+public/navidad/mono-nieve.png
+public/navidad/mono-nieve-local.png
+branding-social/posts/06-portal-cliente-prueba.jpg
+public/portadas/
