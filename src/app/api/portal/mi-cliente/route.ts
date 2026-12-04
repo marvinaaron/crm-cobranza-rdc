@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { correoCoincideConClienteRegistrado } from "@/lib/portal/correo-registrado";
 
 /**
  * GET /api/portal/mi-cliente
@@ -23,6 +24,13 @@ export async function GET() {
     return NextResponse.json(
       { error: "Esta cuenta no es de cliente del portal." },
       { status: 403 }
+    );
+  }
+  const ver = await correoCoincideConClienteRegistrado(user);
+  if (ver !== "si") {
+    return NextResponse.json(
+      { error: "Esta cuenta no es de cliente del portal." },
+      { status: ver === "error" ? 503 : 403 }
     );
   }
 

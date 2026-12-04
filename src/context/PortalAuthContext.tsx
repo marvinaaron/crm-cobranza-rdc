@@ -30,7 +30,7 @@ type PortalAuthValue = {
   /** True hasta que el cliente cambie su contraseña la primera vez. */
   requiereCambioClave: boolean;
   esClaveTemporal: boolean;
-  login: (email: string, clave: string) => Promise<ResultadoLoginPortal>;
+  login: (email: string, clave: string, turnstileToken?: string) => Promise<ResultadoLoginPortal>;
   logout: () => Promise<void>;
   establecerNuevaClave: (
     nueva: string,
@@ -85,6 +85,22 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
 
   const user = session?.user ?? null;
   const clienteId = readClienteIdFromUser(user);
+
+  useEffect(() => {
+    if (!ready || !user) return;
+    const rol = (user.app_metadata as Record<string, unknown> | undefined)?.rol;
+    if (rol !== "cliente") return;
+    let cancel = false;
+    fetch("/api/portal/verificar-correo")
+      .then(async (res) => {
+        if (cancel || res.status !== 403) return;
+        await getSupabaseBrowser().auth.signOut();
+      })
+      .catch(() => null);
+    return () => {
+      cancel = true;
+    };
+  }, [ready, user]);
 
   // Cliente "remoto" obtenido vía /api/portal/mi-cliente (cuando el cliente
   // entra desde un dispositivo que no tiene localStorage del admin).
@@ -159,32 +175,32 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   const esClaveTemporal = requiereCambioClave;
 
   const login = useCallback(
-    async (email: string, clave: string): Promise<ResultadoLoginPortal> => {
-      const supabase = getSupabaseBrowser();
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password: clave,
-      });
-      if (error || !data.user) {
+    async (email: string, clave: string, turnstileToken?: string): Promise<ResultadoLoginPortal> => {
+      const res = await fetch("/api/portal/entrar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          clave,
+          turnstileToken,
+        }),
+      }).catch(() => null);
+      const json = (await res?.json().catch(() => null)) as
+        | { ok: true; clienteId: number; requiereCambioClave: boolean }
+        | { ok: false; mensaje?: string }
+        | null;
+      if (!res || !json || json.ok !== true || json.clienteId == null) {
         return {
           ok: false,
-          mensaje:
-            "Correo o contraseña incorrectos. Verifique sus datos con el despacho.",
-        };
-      }
-      const cid = readClienteIdFromUser(data.user);
-      if (cid == null) {
-        await supabase.auth.signOut();
-        return {
-          ok: false,
-          mensaje:
-            "Esta cuenta no está vinculada a un cliente del portal. Contacte al despacho.",
+          mensaje: json && json.ok === false && json.mensaje
+            ? json.mensaje
+            : "Correo o contraseña incorrectos",
         };
       }
       return {
         ok: true,
-        clienteId: cid,
-        requiereCambioClave: readRequiereCambio(data.user),
+        clienteId: json.clienteId,
+        requiereCambioClave: json.requiereCambioClave,
       };
     },
     []

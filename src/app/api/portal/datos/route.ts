@@ -7,6 +7,7 @@ import {
   type CrmEstadoCompleto,
 } from "@/lib/supabase/crm-estado-db";
 import { firmarArchivosDeEncargos } from "@/lib/supabase/encargos-storage";
+import { correoCoincideConClienteRegistrado } from "@/lib/portal/correo-registrado";
 import {
   asegurarPdfsEnStorage,
   firmarPdfsCumplimiento,
@@ -48,6 +49,10 @@ export async function GET() {
       { error: "Cuenta sin cliente vinculado." },
       { status: 404 }
     );
+  }
+  const ver = await correoCoincideConClienteRegistrado(user);
+  if (ver !== "si") {
+    return NextResponse.json({ error: "No autorizado." }, { status: ver === "error" ? 503 : 403 });
   }
 
   try {
@@ -98,6 +103,10 @@ export async function PUT(request: NextRequest) {
       { error: "Cuenta sin cliente vinculado." },
       { status: 404 }
     );
+  }
+  const ver = await correoCoincideConClienteRegistrado(user);
+  if (ver !== "si") {
+    return NextResponse.json({ error: "No autorizado." }, { status: ver === "error" ? 503 : 403 });
   }
 
   let body: Partial<CrmEstadoCompleto & { cliente: CrmEstadoCompleto["clientes"][0] }> =

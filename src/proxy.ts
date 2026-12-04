@@ -1,5 +1,8 @@
 import { NextResponse, NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import type { User } from "@supabase/supabase-js";
 import { updateSupabaseSession } from "@/lib/supabase/middleware";
+import { correoCoincideConClienteRegistrado } from "@/lib/portal/correo-registrado";
 import { getRol } from "@/lib/supabase/roles";
 import {
   RUTA_DEFAULT_ADMIN,
@@ -49,6 +52,43 @@ function rutaRequiereSesionSupabase(pathname: string): boolean {
  * Proxy global (Next.js 16+ reemplaza middleware.ts).
  * Refresca sesión Supabase y protege rutas admin y portal.
  */
+async function cerrarSesionPortal(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  url.pathname = "/portal/login";
+  url.search = "";
+  let response = NextResponse.redirect(url);
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) return response;
+  const supabase = createServerClient(supabaseUrl, anonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        response = NextResponse.redirect(url);
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, options);
+        }
+      },
+    },
+  });
+  await supabase.auth.signOut();
+  return response;
+}
+
+async function rechazarClienteAjeno(request: NextRequest, user: User | null, pathname: string) {
+  if (!user || getRol(user) !== "cliente") return null;
+  const enPortal =
+    esRutaPortal(pathname) &&
+    !PORTAL_PUBLICAS.has(pathname) &&
+    !/^\/portal\/\d+$/.test(pathname);
+  if (!enPortal && pathname !== "/portal/login") return null;
+  const ver = await correoCoincideConClienteRegistrado(user);
+  if (ver !== "no") return null;
+  return cerrarSesionPortal(request);
+}
+
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const requestHeaders = new Headers(request.headers);
@@ -65,6 +105,9 @@ export async function proxy(request: NextRequest) {
 
   const { response, user } = await updateSupabaseSession(requestWithPath);
   const rol = getRol(user);
+
+  const rechazo = await rechazarClienteAjeno(request, user, pathname);
+  if (rechazo) return rechazo;
 
   // Rutas "alias" tipo /admin, /login, /wp-admin... Las redirigimos
   // siempre al login real para no filtrar la existencia del back
