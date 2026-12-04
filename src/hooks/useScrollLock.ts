@@ -6,8 +6,8 @@ import { useEffect } from "react";
  * Bloquea el scroll de fondo mientras hay un overlay abierto.
  *
  * En admin el scroller real es `[data-rdc-scroll-root]` (el <main>), no el
- * body: `overflow: hidden` en body no basta. En portal/iOS el documento sí
- * scrollea, y hace falta `position: fixed` para cortar el rubber-band.
+ * body: `overflow: hidden` en body no basta. En el portal el documento ya
+ * reserva el gutter (`scrollbar-gutter: stable`); no se cambia el ancho.
  *
  * Varios overlays pueden apilarse: el lock usa un contador.
  */
@@ -133,22 +133,18 @@ function applyLock() {
   body.style.overflow = "hidden";
   body.style.overscrollBehavior = "none";
   html.classList.add("rdc-scroll-locked");
-  html.style.setProperty("--rdc-lock-gutter", `${gutter}px`);
-
-  // box-sizing + padding: el gutter no ensancha el layout al quitar el scrollbar.
-  // Los fixed (header) usan la misma var vía [data-rdc-lock-pad].
-  if (gutter > 0) {
-    const actual = Number.parseFloat(getComputedStyle(body).paddingRight) || 0;
-    body.style.boxSizing = "border-box";
-    body.style.paddingRight = `${actual + gutter}px`;
-  }
 
   if (usedFixed) {
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.left = "0";
-    body.style.right = "auto";
-    body.style.width = gutter > 0 ? `calc(100% - ${gutter}px)` : "100%";
+    // El portal scrollea el documento y html ya tiene scrollbar-gutter: stable.
+    // No cambiar ancho, padding ni position: eso desplaza el contenido y la lupa.
+    html.style.setProperty("--rdc-lock-gutter", "0px");
+  } else {
+    html.style.setProperty("--rdc-lock-gutter", `${gutter}px`);
+    if (gutter > 0) {
+      const actual = Number.parseFloat(getComputedStyle(body).paddingRight) || 0;
+      body.style.boxSizing = "border-box";
+      body.style.paddingRight = `${actual + gutter}px`;
+    }
   }
 
   for (const r of snapshot.roots) {

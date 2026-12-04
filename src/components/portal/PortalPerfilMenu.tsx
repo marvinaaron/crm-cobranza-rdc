@@ -14,6 +14,7 @@ import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 import CropAvatarModal from "@/components/admin/CropAvatarModal";
 import PortalBottomSheet from "@/components/portal/PortalBottomSheet";
+import { RDC_THEME_KEY, leerTema } from "@/components/ThemeController";
 import PortalEnlacesUtilidad from "@/components/portal/PortalEnlacesUtilidad";
 import { FilaAdministrarPagoAutomatico } from "@/components/portal/PortalPagoAutomatico";
 import PortalResumenAnioBarras, {
@@ -74,7 +75,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   /** "archivos" abre Mis archivos. "datos" abre el formulario de perfil. */
-  destinoInicial?: "archivos" | "datos" | null;
+  destinoInicial?: "archivos" | "datos" | "ajustes" | null;
   /** Enfoca el selector de estado al abrir el formulario. */
   enfocarEstado?: boolean;
   /** Filtra Mis archivos por carpeta (desde Inicio). */
@@ -401,22 +402,30 @@ const SHEET_BG = "var(--portal-knockout, #f2f2f7)";
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section className="px-4">
-      <p className="px-1 mb-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-400">
+      <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8a8aa0]">
         {titulo}
       </p>
-      <div className="rounded-2xl bg-white dark:bg-[#2c2c2e] overflow-hidden divide-y divide-slate-100 dark:divide-white/10">
+      <div className="overflow-hidden rounded-[16px] bg-white dark:bg-[#1a1930] [&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:left-4 [&>*+*]:before:right-4 [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-[#eef0f4] dark:[&>*+*]:before:bg-[#2a2944]">
         {children}
       </div>
     </section>
   );
 }
 
-function FilaBoton({ item, onAbrir }: { item: Fila; onAbrir: (id: Detalle) => void }) {
+function FilaBoton({
+  item,
+  onAbrir,
+  extra,
+}: {
+  item: Fila;
+  onAbrir: (id: Detalle) => void;
+  extra?: string;
+}) {
   return (
     <button
       type="button"
       onClick={() => onAbrir(item.id)}
-      className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-slate-50 dark:active:bg-white/5 transition-colors"
+      className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left transition-colors active:bg-slate-50 dark:active:bg-white/5"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300">
         {item.icon}
@@ -431,7 +440,10 @@ function FilaBoton({ item, onAbrir }: { item: Fila; onAbrir: (id: Detalle) => vo
           </span>
         ) : null}
       </span>
-      <span className="text-slate-300 dark:text-white/25 shrink-0">
+      {extra ? (
+        <span className="shrink-0 text-[13px] font-medium text-[#8a8aa0]">{extra}</span>
+      ) : null}
+      <span className="shrink-0 text-slate-300 dark:text-white/25">
         <IconChevron />
       </span>
     </button>
@@ -1030,6 +1042,16 @@ export default function PortalPerfilMenu({
   const { cumplimiento, facturas, crearEncargo, crearPendiente, encargos } =
     useClientes();
   const [nivel, setNivel] = useState<Nivel>(0);
+  const [temaGuardado, setTemaGuardado] = useState<"Claro" | "Oscuro" | "Automático">("Automático");
+  useEffect(() => {
+    const leer = () => {
+      const t = leerTema(RDC_THEME_KEY, "auto");
+      setTemaGuardado(t === "light" ? "Claro" : t === "dark" ? "Oscuro" : "Automático");
+    };
+    leer();
+    window.addEventListener("rdc:theme-change", leer);
+    return () => window.removeEventListener("rdc:theme-change", leer);
+  }, []);
   const [detalle, setDetalle] = useState<Detalle>("datos");
   const [origenDetalle, setOrigenDetalle] = useState<0 | 1>(1);
   const [saliendo, setSaliendo] = useState(false);
@@ -1097,7 +1119,7 @@ export default function PortalPerfilMenu({
     }
   }
 
-  const foto = perfil?.perfil.avatarUrl ?? avatarUrl;
+  const foto = perfil?.perfil.avatarUrl || avatarUrl || cliente?.fotoPerfilUrl || null;
   const inicial = nombre.trim().charAt(0).toUpperCase() || "C";
   const rfcCliente = (rfc ?? cliente?.rfc ?? "").trim().toUpperCase();
   const regimen = nombreRegimenPortal(cliente?.regimenFiscalClave);
@@ -1242,6 +1264,8 @@ export default function PortalPerfilMenu({
       setDetalle("datos");
       setOrigenDetalle(0);
       setNivel(2);
+    } else if (destinoInicial === "ajustes") {
+      setNivel(1);
     }
     void fetch("/api/portal/opinion-cumplimiento")
       .then((r) => r.json())
@@ -1333,27 +1357,7 @@ export default function PortalPerfilMenu({
       ocultarBarra={nivel === 0 || (nivel === 2 && detalle === "datos")}
       bindCerrar={cerrarSheetRef}
       zIndex={120}
-      footer={
-        nivel === 1 ? (
-          <div className="px-4 py-3 bg-[#f2f2f7] dark:bg-[#1c1c1e]">
-            <button
-              type="button"
-              disabled={saliendo}
-              onClick={() => {
-                setSaliendo(true);
-                void Promise.resolve(onLogout()).finally(() => {
-                  setSaliendo(false);
-                  cerrarTodo();
-                });
-              }}
-              className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl border border-rose-200 dark:border-rose-400/30 bg-white dark:bg-[#2c2c2e] text-rose-600 dark:text-rose-300 text-[15px] font-semibold disabled:opacity-50"
-            >
-              <IconLogout />
-              {saliendo ? "Saliendo…" : "Salir"}
-            </button>
-          </div>
-        ) : null
-      }
+      footer={null}
     >
       <CropAvatarModal
         open={Boolean(archivoCrop)}
@@ -1414,7 +1418,7 @@ export default function PortalPerfilMenu({
                   <button
                     type="button"
                     onClick={irAjustes}
-                    className="flex h-10 w-10 items-center justify-center"
+                    className="flex h-10 w-10 items-center justify-center md:hidden"
                     aria-label="Ajustes"
                   >
                     <IconGear />
@@ -1853,10 +1857,10 @@ export default function PortalPerfilMenu({
           </div>
 
           {/* —— AJUSTES —— */}
-          <div className="h-full w-1/3 overflow-y-auto" data-rdc-scroll-allow>
-            <div className="space-y-5 pb-4 pt-1">
+          <div className="h-full w-1/3 overflow-y-auto bg-[#f5f5f9] dark:bg-[#0f0e1a]" data-rdc-scroll-allow>
+            <div className="space-y-5 px-0 pb-6 pt-3">
               <div className="px-4">
-                <div className="flex items-center gap-3 rounded-2xl bg-white dark:bg-[#2c2c2e] px-3.5 py-3.5">
+                <div className="flex items-center gap-3 rounded-[16px] bg-white px-3.5 py-3.5 dark:bg-[#1a1930]">
                   <span
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white text-base font-bold overflow-hidden"
                     style={{ backgroundColor: AVATAR_FILL }}
@@ -1889,7 +1893,12 @@ export default function PortalPerfilMenu({
               </Seccion>
               <Seccion titulo="Preferencias">
                 {PREFERENCIAS.map((item) => (
-                  <FilaBoton key={item.id} item={item} onAbrir={irDetalle} />
+                  <FilaBoton
+                    key={item.id}
+                    item={item}
+                    onAbrir={irDetalle}
+                    extra={item.id === "apariencia" ? temaGuardado : undefined}
+                  />
                 ))}
               </Seccion>
               <Seccion titulo="Más">
@@ -1897,6 +1906,22 @@ export default function PortalPerfilMenu({
                   <PortalEnlacesUtilidad />
                 </div>
               </Seccion>
+              <div className="px-4">
+                <button
+                  type="button"
+                  disabled={saliendo}
+                  onClick={() => {
+                    setSaliendo(true);
+                    void Promise.resolve(onLogout()).finally(() => {
+                      setSaliendo(false);
+                      cerrarTodo();
+                    });
+                  }}
+                  className="flex w-full items-center justify-center rounded-[16px] bg-white py-3.5 text-[15px] font-semibold text-[#FF3B30] disabled:opacity-50 dark:bg-[#1a1930]"
+                >
+                  {saliendo ? "Saliendo…" : "Salir"}
+                </button>
+              </div>
             </div>
           </div>
 

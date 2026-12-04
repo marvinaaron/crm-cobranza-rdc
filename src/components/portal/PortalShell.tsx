@@ -30,6 +30,7 @@ import PortalCumpleanosCelebracion from "@/components/portal/PortalCumpleanosCel
 import PortalOnboarding from "@/components/portal/PortalOnboarding";
 import PortalPushRequerido from "@/components/portal/PortalPushRequerido";
 import PortalBuscador from "@/components/portal/PortalBuscador";
+import PortalBarraLateral from "@/components/portal/PortalBarraLateral";
 import PortalModoVisorGuard from "@/components/portal/PortalModoVisorGuard";
 import Logo from "@/components/publico/Logo";
 import {
@@ -74,7 +75,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const esHonorarios = pathname === "/portal/honorarios";
   const esPerfil = pathname === "/portal/perfil";
   const [perfilAbierto, setPerfilAbierto] = useState(false);
-  const [perfilDestino, setPerfilDestino] = useState<"archivos" | "datos" | null>(null);
+  const [perfilDestino, setPerfilDestino] = useState<"archivos" | "datos" | "ajustes" | null>(null);
   const [enfocarEstado, setEnfocarEstado] = useState(false);
 
   useEffect(() => {
@@ -83,7 +84,9 @@ export default function PortalShell({ children }: { children: React.ReactNode })
     const prevHtml = html.style.backgroundColor;
     const prevBody = body.style.backgroundColor;
     const aplicar = () => {
-      const color = html.classList.contains("dark") ? "#0f0e1a" : "#f5f5f9";
+      const oscuro = html.classList.contains("dark");
+      setModoOscuro(oscuro);
+      const color = oscuro ? "#0f0e1a" : "#f5f5f9";
       html.style.backgroundColor = color;
       body.style.backgroundColor = color;
     };
@@ -102,6 +105,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const [scrollHeaderSolido, setScrollHeaderSolido] = useState(false);
   const [headerOculto, setHeaderOculto] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [, setModoOscuro] = useState(false);
   const esInicio = pathname === "/portal/inicio";
   /** Inicio, Honorarios y Declaraciones: el hero empieza en el borde superior. */
   const heroAlTope = esInicio || esHonorarios || esCumplimiento;
@@ -244,7 +248,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const inicialSidebar =
     (perfil?.perfil.nombre?.trim() || nombreParaSidebar).charAt(0).toUpperCase() ||
     "C";
-  const avatarUrl = perfil?.perfil.avatarUrl;
+  const avatarUrl = perfil?.perfil.avatarUrl || cliente?.fotoPerfilUrl || null;
   const faltaEstado = !perfilCargando && !!perfil && !perfil.perfil.estado;
 
   useEffect(() => {
@@ -263,6 +267,11 @@ export default function PortalShell({ children }: { children: React.ReactNode })
     router.refresh();
   };
 
+  const abrirArchivos = () => {
+    setPerfilCarpeta(null);
+    setPerfilDestino("archivos");
+    setPerfilAbierto(true);
+  };
   const abrirPerfil = () => {
     setEnfocarEstado(false);
     setPerfilDestino(null);
@@ -297,17 +306,27 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       <SessionTimeoutGuard rutaLogin="/portal/login" onCerrarSesion={() => void logout()} />
 
       {/* Topbar: transparente sobre el hero; al scroll, blanco con esquinas redondeadas. */}
+      <PortalBarraLateral
+        inicioHref={inicioHref}
+        pathname={pathname}
+        onArchivos={abrirArchivos}
+        onAjustes={() => {
+          setPerfilCarpeta(null);
+          setPerfilDestino("ajustes");
+          setPerfilAbierto(true);
+        }}
+        onLogout={() => void onLogout()}
+      />
+
       <header
-        className={`rdc-app-chrome fixed top-0 left-0 right-0 z-30 pt-[env(safe-area-inset-top)] ${
+        className={`rdc-app-chrome fixed top-0 left-0 right-0 z-30 pt-[env(safe-area-inset-top)] md:left-[100px] md:right-[24px] md:top-[14px] md:bg-transparent md:pt-0 md:border-0 md:shadow-none ${
           headerOculto
-            ? "-translate-y-full opacity-0 pointer-events-none"
+            ? "-translate-y-full opacity-0 pointer-events-none md:translate-y-0 md:opacity-100 md:pointer-events-auto"
             : "translate-y-0 opacity-100"
         } ${
           overHero
-            ? "bg-transparent !bg-transparent shadow-none border-0 rounded-b-[1.75rem] backdrop-blur-none"
-            : heroAlTope
-              ? "bg-white/90 dark:bg-[#0f0e1a]/85 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)]"
-              : "bg-white/90 dark:bg-[#0f0e1a]/85 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] lg:bg-[var(--portal-surface)] lg:rounded-none lg:shadow-none lg:border-b lg:border-slate-200/70"
+            ? "bg-transparent shadow-none border-0 rounded-b-[1.75rem] backdrop-blur-none"
+            : "bg-white/90 dark:bg-[#0f0e1a]/85 backdrop-blur-md rounded-b-[1.75rem] shadow-[0_2px_8px_rgba(26,22,77,0.06)] md:bg-transparent md:shadow-none md:rounded-none md:backdrop-blur-none"
         }`}
         data-inicio-over-hero={overHero ? "1" : undefined}
         style={{
@@ -325,11 +344,11 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             : {}),
         }}
       >
-        <div className="relative h-14 flex items-center justify-between gap-2 px-3 lg:px-6">
+        <div className="relative mx-auto flex h-14 w-full items-center justify-between gap-2 px-3 md:mx-0 md:h-[42px] md:max-w-none md:px-0">
           <div className="flex items-center gap-1 shrink-0 min-w-0">
             <Link
               href={inicioHref}
-              className="flex items-center shrink-0 px-1"
+              className="flex items-center shrink-0 px-1 md:hidden"
               aria-label="RDC Portal · Inicio"
             >
               <Logo
@@ -339,18 +358,18 @@ export default function PortalShell({ children }: { children: React.ReactNode })
               />
             </Link>
             {(esHacienda || esHonorarios) && (
-              <div className={`lg:hidden ${overHero ? "text-white [&_button]:text-white [&_svg]:text-white" : ""}`}>
+              <div className={`md:hidden ${overHero ? "text-white [&_button]:text-white [&_svg]:text-white" : ""}`}>
                 <PeriodoSelectorMovil modoFiscal={esHacienda} acento="navy" />
               </div>
             )}
           </div>
 
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-24 lg:static lg:inset-auto lg:pointer-events-auto lg:px-0 lg:flex-1 lg:justify-start lg:min-w-0">
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-24 md:hidden">
             <p
-              className={`text-[15px] lg:text-sm font-semibold lg:font-medium truncate max-w-full transition-colors duration-200 ${
+              className={`text-[15px] font-semibold truncate max-w-full transition-colors duration-200 ${
                 overHero
                   ? "text-white"
-                  : "text-[#1a164d] dark:text-white lg:text-slate-500"
+                  : "text-[#1a164d] dark:text-white"
               }`}
             >
               {tituloPagina}
@@ -358,18 +377,29 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           </div>
 
           <div
-            className={`flex items-center gap-0.5 shrink-0 -mr-1 lg:mr-0 lg:gap-2 transition-colors duration-200 ${
+            className={`flex items-center gap-0.5 shrink-0 -mr-1 transition-colors duration-200 md:ml-auto md:mr-0 md:gap-2 ${
               overHero
-                ? "text-white [&_button]:text-white [&_svg]:text-white"
+                ? "text-white max-md:[&_button]:text-white max-md:[&_svg]:text-white"
                 : "text-[#1a164d]"
             }`}
           >
-            <div className="hidden lg:block">
-              <PortalBuscador variante="barra" />
+            <div className="md:hidden">
+              <PortalBuscador onArchivos={abrirArchivos} />
             </div>
-            <div className="lg:hidden">
-              <PortalBuscador />
+            {(esHacienda || esHonorarios) && (
+              <div className="relative hidden h-[42px] w-max md:block">
+                <PeriodoSelectorTopBar pastilla modoFiscal={esHacienda} acento="navy" />
+              </div>
+            )}
+            <div className="group relative hidden h-[42px] w-[42px] md:block">
+              <div className="rdc-pastilla-clara pointer-events-none absolute inset-0 rounded-full transition-[scale] duration-200 ease-out group-hover:scale-[1.05]" aria-hidden />
+              <div className="relative z-[1] flex h-full w-full items-center justify-center text-[#1a164d] transition-[scale] duration-200 ease-out group-hover:scale-[1.05] [&_svg]:h-5 [&_svg]:w-5">
+                <PortalBuscador onArchivos={abrirArchivos} />
+              </div>
             </div>
+            <div className="group relative flex items-center text-[#1a164d] md:h-[42px] md:w-[42px]">
+            <div className="rdc-pastilla-md pointer-events-none absolute inset-0 hidden rounded-full transition-[scale] duration-200 ease-out group-hover:scale-[1.05] md:block" aria-hidden />
+            <div className="relative z-[1] flex items-center md:h-full md:w-full md:items-center md:justify-center md:transition-[scale] md:duration-200 md:ease-out md:group-hover:scale-[1.05]">
             {cliente ? (
               <NotificacionesBell
                 destinatario="cliente"
@@ -379,20 +409,14 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 escucharEventoGlobal
               />
             ) : (
-              <div className="w-9 lg:hidden" aria-hidden />
+              <div className="w-9 md:hidden" aria-hidden />
             )}
-            {(esHacienda || esHonorarios) && (
-              <div className="hidden lg:block">
-                <PeriodoSelectorTopBar
-                  modoFiscal={esHacienda}
-                  acento="navy"
-                />
-              </div>
-            )}
+            </div>
+            </div>
             <button
               type="button"
               onClick={faltaEstado ? abrirPerfilEstado : abrirPerfil}
-              className="flex items-center bg-transparent pl-2 ml-0.5 pr-1 hover:bg-transparent active:bg-transparent focus:bg-transparent focus:outline-none active:opacity-70"
+              className="flex items-center bg-transparent pl-2 ml-0.5 pr-1 hover:bg-transparent active:bg-transparent focus:bg-transparent focus:outline-none active:opacity-70 md:hidden"
               style={{ WebkitTapHighlightColor: "transparent" }}
               aria-label={
                 faltaEstado
@@ -406,8 +430,8 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 <span
                   className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold overflow-hidden transition-colors duration-200 ${
                     overHero
-                      ? "rdc-hero-blanco bg-white text-[#1a164d] ring-2 ring-white"
-                      : "bg-[var(--portal-navy-soft)] text-[#1a164d] ring-1 ring-[var(--portal-navy-border)]"
+                      ? "rdc-hero-blanco bg-white text-[#1a164d] ring-2 ring-white md:ring-white/50"
+                      : "bg-[#7c3aed] text-white ring-1 ring-[var(--portal-navy-border)] md:ring-2 md:ring-white/50"
                   } ${
                     esPerfil || perfilAbierto
                       ? "ring-2 ring-[#1a164d]"
@@ -430,6 +454,29 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                     !
                   </span>
                 ) : null}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={faltaEstado ? abrirPerfilEstado : abrirPerfil}
+              className="group relative hidden h-[42px] max-w-[240px] text-[#1a164d] md:flex"
+              aria-label="Abrir mi perfil"
+              aria-expanded={perfilAbierto}
+            >
+              <span className="rdc-pastilla-clara pointer-events-none absolute inset-0 rounded-full transition-[scale] duration-200 ease-out group-hover:scale-[1.05]" aria-hidden />
+              <span className="relative z-[1] flex h-full min-w-0 items-center gap-2 pl-1 pr-3 transition-[scale] duration-200 ease-out group-hover:scale-[1.05]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#7c3aed] text-xs font-bold text-white">
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    inicialSidebar
+                  )}
+                </span>
+                <span className="hidden min-w-0 text-left md:block">
+                  <span className="block truncate text-[13px] font-bold leading-tight">{nombreParaSidebar}</span>
+                  <span className="block truncate text-[11px] leading-tight opacity-70">{cliente?.email ?? perfil?.email ?? ""}</span>
+                </span>
               </span>
             </button>
           </div>
@@ -466,12 +513,13 @@ export default function PortalShell({ children }: { children: React.ReactNode })
 
       <main
         data-portal-inicio={heroAlTope ? "1" : undefined}
-        className={`rdc-ptr-shift flex-1 w-full min-w-0 max-w-full overflow-x-hidden bg-[#f5f5f9] px-3 min-[431px]:px-4 sm:px-6 lg:px-8 pb-[calc(105px+env(safe-area-inset-bottom))] lg:pb-8 min-h-dvh ${
-          heroAlTope ? "pt-0" : "pt-14"
+        className={`rdc-ptr-shift flex-1 w-full min-w-0 max-w-full overflow-x-hidden bg-[#f5f5f9] pb-[calc(105px+env(safe-area-inset-bottom))] md:pb-8 md:pl-[100px] md:pr-[24px] min-h-dvh ${
+          heroAlTope ? "pt-0 md:pt-[74px]" : "pt-14 md:pt-[74px]"
         }`}
       >
+        <div className="mx-auto w-full px-3 min-[431px]:px-4 sm:px-6 md:max-w-none md:px-0">
         {pathname === "/portal/sat" && cliente && portalMuestraSituacionFiscal(cliente) && (
-          <div className="max-w-2xl mx-auto pt-2 lg:pt-3">
+          <div className="pt-2 lg:pt-3">
             <MiCuentaTabs />
           </div>
         )}
@@ -502,6 +550,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           )}
         </footer>
         )}
+        </div>
       </main>
 
       {cliente ? (

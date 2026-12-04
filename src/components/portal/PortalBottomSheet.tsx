@@ -47,10 +47,27 @@ export default function PortalBottomSheet({
   const [mounted, setMounted] = useState(false);
   const [animado, setAnimado] = useState(false);
   const [arrastrandoY, setArrastrandoY] = useState(0);
+  const [panel, setPanel] = useState(false);
   const inicioYRef = useRef<number | null>(null);
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => setPanel(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   useScrollLock(open);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) {
@@ -66,7 +83,7 @@ export default function PortalBottomSheet({
 
   const cerrarConAnimacion = () => {
     setAnimado(false);
-    window.setTimeout(() => onClose(), 220);
+    window.setTimeout(() => onClose(), 350);
   };
   if (bindCerrar) bindCerrar.current = cerrarConAnimacion;
 
@@ -87,43 +104,47 @@ export default function PortalBottomSheet({
     inicioYRef.current = null;
   };
 
-  const fondoOpacidad = animado
-    ? Math.max(0.08, 0.42 - arrastrandoY / 600)
-    : 0;
   const traduccion = animado ? arrastrandoY : 720;
 
   return createPortal(
     <div
-      className="fixed inset-0 flex items-end justify-center"
-      style={{
-        zIndex,
-        backgroundColor: `rgba(15, 23, 42, ${fondoOpacidad})`,
-        backdropFilter: animado ? "blur(3px)" : "blur(0px)",
-        WebkitBackdropFilter: animado ? "blur(3px)" : "blur(0px)",
-        transition: "background-color 220ms ease, backdrop-filter 220ms ease",
-      }}
+      className={`fixed inset-0 flex ${panel ? "items-end justify-end p-[14px]" : "items-end justify-center"}`}
+      style={{ zIndex }}
       role="presentation"
       onClick={cerrarConAnimacion}
     >
+      <div
+        className="rdc-scrim absolute inset-0"
+        style={{ animation: "none", opacity: animado ? 1 : 0, transition: "opacity 0.35s ease" }}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="rdc-portal rdc-sheet-up relative flex h-[min(94dvh,100%)] w-full flex-col overflow-hidden rounded-t-[1.5rem] bg-[var(--portal-sheet,#ffffff)] shadow-[0_-20px_60px_rgba(15,23,42,0.18)]"
+        className={`rdc-portal relative flex flex-col overflow-hidden bg-[var(--portal-sheet,#ffffff)] ${
+          panel
+            ? "h-[calc(100dvh-28px)] w-[min(440px,calc(100vw-28px))] max-w-[calc(100vw-28px)] rounded-[28px] shadow-[0_24px_80px_rgba(15,23,42,0.28)]"
+            : "rdc-sheet-up h-[min(94dvh,100%)] w-full rounded-t-[1.5rem] shadow-[0_-20px_60px_rgba(15,23,42,0.18)]"
+        }`}
         style={{
-          transform: `translateY(${traduccion}px)`,
+          transform: panel
+            ? `translateX(${animado ? "0" : "calc(100% + 28px)"})`
+            : `translateY(${traduccion}px)`,
           transition:
-            inicioYRef.current != null
+            !panel && inicioYRef.current != null
               ? "none"
-              : "transform 280ms cubic-bezier(0.32, 0.72, 0, 1)",
-          paddingBottom: "env(safe-area-inset-bottom)",
+              : panel
+                ? "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)"
+                : "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)",
+          paddingBottom: panel ? undefined : "env(safe-area-inset-bottom)",
           backgroundColor: "var(--portal-sheet, #ffffff)",
+          overscrollBehavior: "contain",
         }}
       >
         {ocultarBarra ? (
           <div
-            className="absolute inset-x-0 top-0 z-30 flex h-5 touch-none justify-center bg-transparent"
+            className={`absolute inset-x-0 top-0 z-30 h-5 touch-none justify-center bg-transparent ${panel ? "hidden" : "flex"}`}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -136,12 +157,12 @@ export default function PortalBottomSheet({
           </div>
         ) : (
         <div
-          className="shrink-0 touch-none px-4"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          className={`shrink-0 touch-none px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-4 ${panel ? "max-md:pt-0 md:pt-4" : ""}`}
+          onTouchStart={panel ? undefined : handleTouchStart}
+          onTouchMove={panel ? undefined : handleTouchMove}
+          onTouchEnd={panel ? undefined : handleTouchEnd}
         >
-          <div className="flex justify-center" aria-hidden>
+          <div className={`flex justify-center ${panel ? "hidden" : ""}`} aria-hidden>
             <span
               className="mt-2 mb-3 h-1 w-9 rounded-sm"
               style={{ backgroundColor: "var(--portal-handle, #d6d6e0)" }}
@@ -194,7 +215,7 @@ export default function PortalBottomSheet({
         </div>
         )}
 
-        <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
           {children}
         </div>
 

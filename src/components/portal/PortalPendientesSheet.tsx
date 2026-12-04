@@ -539,14 +539,14 @@ export default function PortalPendientesSheet({
     <PortalBottomSheet
       open={open}
       onClose={onClose}
-      title="Tus pendientes"
+      title="Pendientes"
       titleAlign="left"
       titleClassName="text-[20px] font-bold tracking-tight text-[#1a164d]"
       closeVariant="muted"
     >
-      <div className="px-6 pb-8 space-y-4" data-rdc-scroll-allow>
+      <div className="px-6 pb-8" data-rdc-scroll-allow>
         {total > 0 ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="sticky top-0 z-10 -mx-6 mb-4 flex flex-wrap gap-2 bg-[var(--portal-sheet,#ffffff)] px-6 pb-3 pt-1">
             {(
               [
                 {

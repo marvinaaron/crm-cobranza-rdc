@@ -450,26 +450,17 @@ export default function HonorariosPortalView({ cliente }: Props) {
       />
       <StripePagoRetorno />
 
-      <div className="space-y-3">
-        <AvisoCobroFallido suscripcion={suscripcion} />
-        <div>
+      <div className="flex flex-col gap-3 md:block">
+        <div className="max-md:order-1 md:mb-[18px]">
+          <AvisoCobroFallido suscripcion={suscripcion} />
+        </div>
+        <div className="max-md:contents md:flex md:items-start md:gap-[18px]">
+        <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-col md:gap-[18px]">
+        <div className="max-md:order-2">
           <PortalSectionTitle icon={<IconoBillete />}>Tu plan</PortalSectionTitle>
           <CardTuPlan cliente={cliente} />
         </div>
-        <OfertaPagoAutomatico cliente={cliente} suscripcion={suscripcion} />
-
-        <div>
-          <PortalSectionTitle icon={<IconoCartera />}>Por pagar</PortalSectionTitle>
-          <section className={CARD}>
-            {bloquePago || (
-              <p className="text-[14px] text-[#6b6b85]">No tienes meses por pagar.</p>
-            )}
-            {bloqueTrabajoAdicional}
-            {bloqueExtrasAnio}
-          </section>
-        </div>
-
-        <div>
+        <div className="max-md:order-5">
           <PortalSectionTitle icon={<IconoGrafica />} action={pastillasAnio}>
             Historial
           </PortalSectionTitle>
@@ -481,8 +472,23 @@ export default function HonorariosPortalView({ cliente }: Props) {
             />
           </section>
         </div>
-
-        <div>
+        <div className="max-md:order-7">
+          <PortalSectionTitle icon={<IconoInfo />}>Información</PortalSectionTitle>
+          <section className={CARD}>{bloqueInfo}</section>
+        </div>
+        </div>
+        <div className="contents md:flex md:w-[42%] md:shrink-0 md:flex-col md:gap-[18px]">
+        <div className="max-md:order-4">
+          <PortalSectionTitle icon={<IconoCartera />}>Por pagar</PortalSectionTitle>
+          <section className={CARD}>
+            {bloquePago || (
+              <p className="text-[14px] text-[#6b6b85]">No tienes meses por pagar.</p>
+            )}
+            {bloqueTrabajoAdicional}
+            {bloqueExtrasAnio}
+          </section>
+        </div>
+        <div className="max-md:order-6">
           <PortalSectionTitle
             icon={<IconoDocumento />}
             action={
@@ -501,15 +507,14 @@ export default function HonorariosPortalView({ cliente }: Props) {
           </PortalSectionTitle>
           <section className={CARD}>{bloqueFacturas}</section>
         </div>
-
-        <div>
-          <PortalSectionTitle icon={<IconoInfo />}>Información</PortalSectionTitle>
-          <section className={CARD}>{bloqueInfo}</section>
-        </div>
-
-        <div>
+        <div className="max-md:order-8">
           <PortalSectionTitle icon={<IconoChat />}>¿Dudas?</PortalSectionTitle>
           <PortalInicioContadorCard conTitulo={false} />
+        </div>
+        </div>
+        </div>
+        <div className="max-md:order-3 md:mt-[18px]">
+          <OfertaPagoAutomatico cliente={cliente} suscripcion={suscripcion} />
         </div>
       </div>
     </div>

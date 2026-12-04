@@ -110,6 +110,12 @@ export default function ModalDocumentoPortal({
 }: Props) {
   const [mounted, setMounted] = useState(false);
   const [visorAmpliado, setVisorAmpliado] = useState(false);
+  const [salida, setSalida] = useState(false);
+  const cerrar = () => {
+    if (salida) return;
+    setSalida(true);
+    window.setTimeout(onClose, 350);
+  };
   useScrollLock(true);
   useEffect(() => setMounted(true), []);
   const esXml = esArchivoXml(documento);
@@ -145,9 +151,9 @@ export default function ModalDocumentoPortal({
       abrirPdfEnNuevaPestana(url);
     };
     return createPortal(
-      <div className="fixed inset-0 z-[70] flex items-end justify-center">
-        <div className="absolute inset-0 bg-slate-900/30" onClick={onClose} aria-hidden />
-        <div className="relative flex max-h-[92vh] w-full flex-col rounded-t-[20px] bg-[#f5f5f9] lg:max-w-lg">
+      <div className={`rdc-hoja fixed inset-0 z-[70] flex items-end justify-center ${salida ? "rdc-saliendo" : ""}`}>
+        <div className={`rdc-scrim absolute inset-0 ${salida ? "rdc-saliendo" : ""}`} onClick={cerrar} aria-hidden />
+        <div className="rdc-hoja-panel relative flex max-h-[92vh] w-full flex-col rounded-t-[20px] bg-[#f5f5f9]">
           <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[#d5d5e0]" aria-hidden />
           <div className="flex items-start gap-3 px-4 pb-2 pt-3">
             <div className="min-w-0 flex-1">
@@ -156,7 +162,7 @@ export default function ModalDocumentoPortal({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={cerrar}
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-[#1a164d]"
               aria-label="Cerrar"
             >
@@ -211,13 +217,13 @@ export default function ModalDocumentoPortal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end lg:items-center justify-center p-0 lg:p-4">
+    <div className={`rdc-hoja fixed inset-0 z-[70] flex items-end justify-center ${salida ? "rdc-saliendo" : ""}`}>
       <div
-        className="absolute inset-0 bg-slate-900/30 backdrop-blur-sm"
-        onClick={onClose}
+        className={`rdc-scrim absolute inset-0 ${salida ? "rdc-saliendo" : ""}`}
+        onClick={cerrar}
         aria-hidden
       />
-      <div className="rdc-glass-sheet rdc-sheet-anim rdc-sheet-up relative bg-white dark:bg-slate-900 w-full lg:max-w-lg lg:rounded-[1.75rem] border border-slate-100 dark:border-white/10 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="rdc-hoja-panel rdc-glass-sheet rdc-sheet-anim rdc-sheet-up relative bg-white dark:bg-slate-900 w-full border border-slate-100 dark:border-white/10 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <div className="rdc-sheet-handle mt-2.5 mb-1 lg:hidden" aria-hidden />
         <div className="p-6 border-b border-slate-50 dark:border-white/10 flex justify-between items-start gap-3 shrink-0">
           <div className="min-w-0">
@@ -233,7 +239,7 @@ export default function ModalDocumentoPortal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={cerrar}
             className="p-2 text-slate-300 hover:text-red-500"
           >
             <CloseIcon />

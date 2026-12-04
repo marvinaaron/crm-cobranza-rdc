@@ -53,8 +53,8 @@ export default function PortalInicioPagosCards({
     pagadoMes && rdc <= 0 ? ("al_dia" as const) : estadoDe(rdc, fechaHonorarios, ahora);
 
   return (
-    <section>
-      <div className={`grid gap-2 min-[431px]:gap-3 ${mostrarHonorarios ? "grid-cols-2" : "grid-cols-1"}`}>
+    <section className="h-full md:h-auto">
+      <div className={`grid h-full gap-2 min-[431px]:gap-3 md:h-auto md:auto-rows-auto md:gap-[18px] ${mostrarHonorarios ? "grid-cols-2 md:grid-cols-1" : "grid-cols-1"}`}>
         <AdeudoCard
           etiqueta="Hacienda"
           etiquetaCorta="Impuestos"
@@ -174,7 +174,7 @@ function AdeudoCard({
     </>
   );
 
-  const clase = "!rounded-[18px] !px-[14px] !py-3 active:scale-[0.99] transition-transform";
+  const clase = "h-full md:h-auto !rounded-[18px] !px-[14px] !py-3 active:scale-[0.99] transition-transform";
 
   if (onAbrir) {
     return (
@@ -194,7 +194,7 @@ function AdeudoCard({
   }
 
   return (
-    <Link href={href} className="block">
+    <Link href={href} className="block h-full md:h-auto">
       <PortalCard as="article" className={clase}>
         {body}
       </PortalCard>

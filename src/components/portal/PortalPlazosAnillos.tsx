@@ -81,7 +81,7 @@ function colorAnillo(hecho: boolean, dias: number): { trazo: string; texto: stri
   const u = urgenciaDeDias(dias);
   if (u === "vencido") return { trazo: PORTAL_URGENCIA.danger, texto: PORTAL_URGENCIA.danger };
   if (u === "proximo") return { trazo: PORTAL_URGENCIA.warn, texto: PORTAL_URGENCIA.warnInk };
-  return { trazo: PORTAL_URGENCIA.purple, texto: PORTAL_URGENCIA.purple };
+  return { trazo: PORTAL_URGENCIA.purple, texto: "var(--portal-ring-num)" };
 }
 
 type Props = {

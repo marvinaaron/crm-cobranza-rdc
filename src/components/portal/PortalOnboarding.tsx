@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import { usePresencia } from "@/hooks/usePresencia";
 import {
   activarPushParaCliente,
   estadoPermisoPush,
@@ -138,7 +139,8 @@ const SECCIONES = [
 
 export default function PortalOnboarding({ clienteId }: { clienteId: number }) {
   const [abierto, setAbierto] = useState(false);
-  useScrollLock(abierto);
+  const presencia = usePresencia(abierto);
+  useScrollLock(presencia.presente);
   const [paso, setPaso] = useState(0);
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(
     null
@@ -249,7 +251,7 @@ export default function PortalOnboarding({ clienteId }: { clienteId: number }) {
     else setPushEstado("inactivo");
   }, []);
 
-  if (!abierto) return null;
+  if (!presencia.presente) return null;
 
   const pasos = [
     /* 0 · Bienvenida */
@@ -453,7 +455,7 @@ export default function PortalOnboarding({ clienteId }: { clienteId: number }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className={`rdc-hoja fixed inset-0 z-[100] flex items-end justify-center ${presencia.saliendo ? "rdc-saliendo" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label="Guía de bienvenida"
@@ -462,10 +464,10 @@ export default function PortalOnboarding({ clienteId }: { clienteId: number }) {
         type="button"
         aria-label="Cerrar guía"
         onClick={cerrar}
-        className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+        className={`rdc-scrim absolute inset-0 ${presencia.saliendo ? "rdc-saliendo" : ""}`}
       />
 
-      <div className="relative w-full sm:max-w-md bg-white dark:bg-slate-900 rdc-sheet-up sm:rounded-[1.75rem] shadow-2xl ring-1 ring-black/5 dark:ring-white/10 overflow-hidden animate-[subir_.35s_ease]">
+      <div className="rdc-hoja-panel rdc-sheet-anim relative w-full overflow-hidden bg-white shadow-2xl dark:bg-slate-900">
         {/* Cabecera con ícono */}
         <div className="relative px-6 pt-7 pb-5 bg-gradient-to-br from-[var(--portal-navy)] to-[var(--portal-navy-hover)] text-white">
           <button

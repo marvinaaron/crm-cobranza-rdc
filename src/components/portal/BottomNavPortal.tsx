@@ -285,7 +285,7 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
     };
   }, [pathname, tabs.length]);
 
-  useScrollLock(abierto);
+  useScrollLock(abierto || saliendo);
 
   const tabBtn = (tab: Tab) => {
     const activo = tab.isActive(pathname);
@@ -337,12 +337,12 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
   return (
     <>
       {abierto && (
-        <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true">
+        <div className="md:hidden fixed inset-0 z-40" role="dialog" aria-modal="true">
           <button
             type="button"
             aria-label="Cerrar acciones"
             onClick={cerrar}
-            className={`absolute inset-0 bg-slate-950/40 backdrop-blur-md transition-opacity duration-150 ${
+            className={`rdc-scrim absolute inset-0 transition-opacity duration-150 ${
               visible ? "opacity-100" : "opacity-0"
             }`}
           />
@@ -412,8 +412,72 @@ export default function BottomNavPortal({ badges, cliente }: Props) {
       )}
 
       <PortalMenuMas ref={menuRef} cliente={cliente} />
+      {abierto ? (
+        <div className="fixed inset-0 z-40 hidden md:block" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            aria-label="Cerrar acciones"
+            onClick={cerrar}
+            className={`rdc-scrim absolute inset-0 transition-opacity duration-150 ${
+              visible ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          <div className="absolute bottom-24 right-8 flex flex-col-reverse items-end gap-3">
+            {acciones.map((accion, i) => {
+              return (
+                <button
+                  key={accion.id}
+                  type="button"
+                  onClick={() => {
+                    cerrar();
+                    if (accion.id === "honorarios") menuRef.current?.honorarios();
+                    else if (accion.id === "impuestos") menuRef.current?.impuestos();
+                    else menuRef.current?.solicitudes();
+                  }}
+                  className="flex origin-right items-center gap-3 rounded-full bg-white py-2 pl-2 pr-4 text-[15px] font-semibold text-[#1a164d] shadow-lg transition-[scale] duration-200 ease-out hover:scale-[1.05]"
+                  style={{
+                    opacity: visible && !saliendo ? 1 : 0,
+                    transform: visible && !saliendo ? "translateY(0) scale(1)" : "translateY(28px) scale(0.85)",
+                    transformOrigin: "right bottom",
+                    transition: "transform 240ms cubic-bezier(0.2,0.9,0.3,1.2), opacity 160ms ease, scale 200ms cubic-bezier(0, 0, 0.2, 1)",
+                    transitionDelay: `${(visible && !saliendo ? i : acciones.length - 1 - i) * 40}ms`,
+                  }}
+                >
+                  <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--portal-navy)] text-white">
+                    {accion.icon}
+                    {accion.badge && accion.badge > 0 ? (
+                      <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold text-white">
+                        {accion.badge}
+                      </span>
+                    ) : null}
+                  </span>
+                  {accion.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      <div className="fixed bottom-6 right-8 z-40 hidden md:block">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={abierto ? "Cerrar acciones" : "Acciones rápidas"}
+          aria-expanded={abierto}
+          className="relative flex h-12 w-12 items-center justify-center rounded-full bg-[var(--portal-navy)] text-white shadow-lg transition-[scale] duration-200 ease-out hover:scale-[1.15]"
+        >
+          <span className={`transition-transform duration-300 ${abierto ? "rotate-45" : "rotate-0"}`}>
+            <PlusIcon />
+          </span>
+          {!abierto && pendientesCentro > 0 ? (
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[11px] font-bold text-white ring-2 ring-white dark:ring-[#0f0e1a]">
+              {pendientesCentro}
+            </span>
+          ) : null}
+        </button>
+      </div>
       <nav
-        className="rdc-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-50 overflow-visible bg-white dark:bg-[#242426] rounded-t-[1.75rem] shadow-[0_-10px_28px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
+        className="rdc-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-50 overflow-visible bg-white dark:bg-[#242426] rounded-t-[1.75rem] shadow-[0_-10px_28px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
         aria-label="Navegación principal"
       >
         <div

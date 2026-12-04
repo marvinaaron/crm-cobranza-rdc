@@ -290,10 +290,10 @@ export default function PortalCierreIngresosGastos({
       </div>
 
       {modo === "anual" ? (
-        <div className="relative min-h-[168px] w-full -mx-1">
+        <div className="relative mx-[-4px] h-[168px] w-full max-h-[220px] md:h-[220px]">
           <svg
             viewBox={`0 0 ${W} ${H}`}
-            className="w-full h-full select-none"
+            className="h-full w-full select-none"
             preserveAspectRatio="xMidYMid meet"
             role="img"
             aria-label={`Utilidad mes a mes en ${anio}`}
@@ -328,7 +328,8 @@ export default function PortalCierreIngresosGastos({
                 x={p.x}
                 y={H - 4}
                 textAnchor="middle"
-                className="fill-[#8a8aa0] text-[10px]"
+                className="fill-[#8a8aa0]"
+                style={{ fontSize: "11px" }}
               >
                 {p.label}
               </text>

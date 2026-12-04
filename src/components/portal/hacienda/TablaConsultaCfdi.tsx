@@ -862,16 +862,22 @@ function ModalDetalleCfdi({
   onDescargar: () => void;
   descargando: boolean;
 }) {
+  const [salida, setSalida] = useState(false);
+  const cerrar = () => {
+    if (salida) return;
+    setSalida(true);
+    window.setTimeout(onCerrar, 350);
+  };
   useScrollLock(true);
   return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div className={`rdc-hoja fixed inset-0 z-[120] flex items-end justify-center ${salida ? "rdc-saliendo" : ""}`}>
       <button
         type="button"
         aria-label="Cerrar"
-        onClick={onCerrar}
-        className="absolute inset-0 bg-slate-900/40"
+        onClick={cerrar}
+        className={`rdc-scrim absolute inset-0 ${salida ? "rdc-saliendo" : ""}`}
       />
-      <div className="relative w-full sm:max-w-md bg-white rdc-sheet-up sm:rounded-[1.75rem] shadow-xl border border-slate-100 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto overscroll-none">
+      <div className="rdc-hoja-panel rdc-sheet-anim relative w-full overflow-y-auto overscroll-contain border border-slate-100 bg-white p-5 shadow-xl max-h-[90dvh]">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <p className="text-[9px] font-black uppercase tracking-widest text-violet-600">
@@ -881,7 +887,7 @@ function ModalDetalleCfdi({
           </div>
           <button
             type="button"
-            onClick={onCerrar}
+            onClick={cerrar}
             className="p-2 rounded-lg text-slate-500 hover:bg-slate-50"
             aria-label="Cerrar detalle"
           >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "@/hooks/useScrollLock";
 
@@ -112,10 +112,16 @@ export function ModalPagoSheet({
   /** Hoja a altura de la pantalla en el teléfono. */
   completa?: boolean;
 }) {
+  const [salida, setSalida] = useState(false);
+  const cerrar = () => {
+    if (salida) return;
+    setSalida(true);
+    window.setTimeout(onClose, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 150 : 350);
+  };
   useScrollLock(true);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") cerrar();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -125,7 +131,7 @@ export function ModalPagoSheet({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className={`rdc-hoja fixed inset-0 z-[110] flex items-end justify-center ${salida ? "rdc-saliendo" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-pago-titulo"
@@ -133,11 +139,11 @@ export function ModalPagoSheet({
       <button
         type="button"
         aria-label="Cerrar"
-        onClick={onClose}
-        className="absolute inset-0 bg-slate-900/50 backdrop-blur-md"
+        onClick={cerrar}
+        className={`rdc-scrim absolute inset-0 ${salida ? "rdc-saliendo" : ""}`}
       />
 
-      <div className={`rdc-portal rdc-sheet-anim rdc-sheet-up relative w-full sm:max-w-lg max-h-[min(92vh,720px)] flex flex-col sm:rounded-2xl overflow-hidden animate-in slide-in-from-bottom-8 fade-in duration-300 sm:zoom-in-95 ${completa ? "h-[100dvh] sm:h-auto" : ""} ${sinPie ? "bg-[#f5f5f9]" : "bg-white dark:bg-slate-900"}`}>
+      <div className={`rdc-hoja-panel rdc-portal rdc-sheet-anim rdc-sheet-up relative w-full max-h-[min(92vh,720px)] flex flex-col overflow-hidden ${completa ? "h-[100dvh]" : ""} ${sinPie ? "bg-[#f5f5f9]" : "bg-white dark:bg-slate-900"}`}>
         <div className="rdc-sheet-handle mt-2.5 mb-0 sm:hidden shrink-0" aria-hidden />
 
         <div className="shrink-0 px-5 pt-4 pb-3 sm:px-6 sm:pt-6 flex items-start justify-between gap-3">
@@ -149,7 +155,7 @@ export function ModalPagoSheet({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={cerrar}
             className={
               sinPie
                 ? "flex h-9 w-9 shrink-0 items-center justify-center text-[#8a8aa0]"
@@ -175,7 +181,7 @@ export function ModalPagoSheet({
         <div className="shrink-0 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 border-t border-slate-100 dark:border-white/10 pt-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={cerrar}
             className="w-full py-2.5 rounded-xl text-[15px] font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
           >
             Cerrar

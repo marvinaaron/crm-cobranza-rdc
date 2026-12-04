@@ -69,11 +69,13 @@ export default function PortalHonorariosHero({
 
   return (
     <section
-      className="relative -mx-3 overflow-hidden text-white min-[431px]:-mx-4 sm:-mx-6 lg:-mx-8"
-      style={{ borderRadius: "0 0 28px 28px", backgroundColor: "#1a164d" }}
+      className="rdc-hero-tope rdc-hero-tarjeta relative -mx-3 overflow-hidden text-white min-[431px]:-mx-4 sm:-mx-6 md:mx-0"
+      style={{ backgroundColor: "#1a164d" }}
     >
-      <div className="px-5 pb-5 pt-[calc(env(safe-area-inset-top)+3.5rem+12px)]">
-        <h1 className="text-[28px] font-bold leading-tight">Honorarios</h1>
+      <div className="rdc-hero-aire px-5 pb-5 pt-[calc(env(safe-area-inset-top)+3.5rem+12px)] md:pb-4">
+        <div className="md:flex md:items-center md:gap-6">
+        <div className="md:min-w-[300px] md:flex-1">
+        <h1 className="text-[28px] font-bold leading-tight md:text-[22px]">Honorarios</h1>
         {subtitulo ? <p className="mt-1 text-[14px] text-white/70">{subtitulo}</p> : null}
         {onMesActual ? (
           <button
@@ -84,14 +86,21 @@ export default function PortalHonorariosHero({
             Mes actual
           </button>
         ) : null}
+        {hayDeuda ? (
+          <p className="mt-3 hidden text-[13px] text-white/80 md:block">
+            {nMeses} {nMeses === 1 ? "mes pendiente" : "meses pendientes"}
+          </p>
+        ) : null}
+        </div>
 
         {hayDeuda ? (
           <>
-            <p className="mt-5 text-[13px] font-medium text-white/70">Total a pagar</p>
-            <p className="mt-1 text-[44px] font-extrabold leading-none">
+            <div className="md:min-w-[220px] md:flex-1">
+            <p className="mt-5 text-[13px] font-medium text-white/70 md:mt-0">Total a pagar</p>
+            <p className="mt-1 text-[44px] font-extrabold leading-none md:text-[32px]">
               <AnimatedAmount value={montoHero} />
             </p>
-            <p className="mt-3 text-[13px] leading-snug text-white/80">
+            <p className="mt-3 text-[13px] leading-snug text-white/80 md:hidden">
               {nMeses} {nMeses === 1 ? "mes pendiente" : "meses pendientes"}
             </p>
             {faltanAnio > 0 || pagadosAnio > 0 ? (
@@ -112,11 +121,13 @@ export default function PortalHonorariosHero({
                 </div>
               </div>
             ) : null}
-            {aviso ? <div className="mt-3">{aviso}</div> : null}
+            </div>
+            <div className="md:w-[220px] md:shrink-0">
+            {aviso ? <div className="mt-3 md:mt-0 md:mb-2">{aviso}</div> : null}
             <button
               type="button"
               onClick={onPagar}
-              className="rdc-hero-blanco relative mt-4 flex h-[54px] w-full items-center justify-center rounded-[14px] bg-white text-[15px] font-semibold text-[#1a164d] transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1.4)] active:scale-[0.96]"
+              className="rdc-hero-blanco relative mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-[14px] bg-white px-5 text-[15px] font-semibold text-[#1a164d] transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1.4)] active:scale-[0.96] md:mt-0 md:h-12 md:w-auto md:px-6"
             >
               <span>Pagar ahora</span>
               <Flecha />
@@ -125,11 +136,12 @@ export default function PortalHonorariosHero({
               <button
                 type="button"
                 onClick={onPagarAntiguo}
-                className="mt-2 w-full text-center text-[13px] text-white/80"
+                className="mt-2 w-full text-center text-[13px] text-white/80 md:text-left"
               >
                 o paga solo el más antiguo ({fmtMxn(montoMasAntiguo, 2)})
               </button>
             ) : null}
+            </div>
           </>
         ) : (
           <div className="mt-6 text-center">
@@ -138,6 +150,7 @@ export default function PortalHonorariosHero({
             {aviso ? <div className="mt-3 flex justify-center">{aviso}</div> : null}
           </div>
         )}
+        </div>
       </div>
     </section>
   );
@@ -154,7 +167,7 @@ function Flecha() {
       strokeWidth="2.4"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="absolute right-4"
+      className="shrink-0"
       aria-hidden
     >
       <path d="M5 12h14" />

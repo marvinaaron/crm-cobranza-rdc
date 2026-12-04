@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useClientes } from "@/context/ClientesContext";
@@ -51,10 +51,14 @@ function DetalleSheet({
   const router = useRouter();
   const { listaClientes } = useClientes();
   const [animado, setAnimado] = useState(false);
+  const vio = useRef(false);
   useScrollLock(true);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => setAnimado(true));
+    const id = requestAnimationFrame(() => {
+      vio.current = true;
+      setAnimado(true);
+    });
     return () => cancelAnimationFrame(id);
   }, []);
 
@@ -62,7 +66,7 @@ function DetalleSheet({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setAnimado(false);
-        setTimeout(onCerrar, 220);
+        setTimeout(onCerrar, 350);
       }
     };
     document.addEventListener("keydown", onKey);
@@ -71,7 +75,7 @@ function DetalleSheet({
 
   const cerrar = () => {
     setAnimado(false);
-    setTimeout(onCerrar, 220);
+    setTimeout(onCerrar, 350);
   };
 
   const cliente = listaClientes.find((c) => c.id === n.clienteId);
@@ -80,24 +84,14 @@ function DetalleSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-8"
-      style={{
-        backgroundColor: animado ? "rgba(15, 23, 42, 0.45)" : "rgba(15, 23, 42, 0)",
-        backdropFilter: animado ? "blur(4px)" : "blur(0px)",
-        WebkitBackdropFilter: animado ? "blur(4px)" : "blur(0px)",
-        transition: "background-color 220ms ease, backdrop-filter 220ms ease",
-      }}
+      className={`rdc-hoja fixed inset-0 z-[110] flex items-end justify-center ${vio.current && !animado ? "rdc-saliendo" : ""}`}
       onClick={cerrar}
     >
+      <div className={`rdc-scrim absolute inset-0 ${vio.current && !animado ? "rdc-saliendo" : ""}`} />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full sm:max-w-md max-h-[80vh] bg-white dark:bg-slate-900 rdc-sheet-up sm:rounded-2xl shadow-[0_-20px_60px_rgba(15,23,42,0.18)] sm:shadow-2xl border border-slate-100 dark:border-white/10 overflow-hidden flex flex-col"
-        style={{
-          transform: animado ? "translateY(0)" : "translateY(24px)",
-          opacity: animado ? 1 : 0,
-          transition: "transform 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease",
-          paddingBottom: "env(safe-area-inset-bottom)",
-        }}
+        className="rdc-hoja-panel rdc-sheet-anim relative flex w-full max-h-[80vh] flex-col overflow-hidden border border-slate-100 bg-white shadow-[0_-20px_60px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-slate-900"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="notif-detalle-titulo"

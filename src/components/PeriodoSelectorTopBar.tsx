@@ -79,10 +79,32 @@ function CalendarioConDia({
 
 const EASE = "ease-[cubic-bezier(0.23,1,0.32,1)]";
 const POP_MS = 160;
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const MESES_MIN = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+function fechaLarga(d: Date) {
+  return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES_MIN[d.getMonth()]}`;
+}
+
+function FechaHoyCirculo({ hoy }: { hoy: Date }) {
+  return (
+    <span className="flex h-8 w-8 shrink-0 flex-col items-center justify-center rounded-full bg-[#efeaff] leading-none dark:bg-[rgba(124,58,237,0.18)]">
+      <span className="text-[8px] font-semibold tracking-[0.04em] text-[#6d28d9] dark:text-[#c4b5fd]">
+        {MESES_NOM[hoy.getMonth()].slice(0, 3).toUpperCase()}
+      </span>
+      <span className="text-[13px] font-bold tabular-nums text-[#6d28d9] dark:text-[#c4b5fd]">{hoy.getDate()}</span>
+    </span>
+  );
+}
 
 type Props = {
   modoFiscal?: boolean;
   acento?: "violet" | "navy";
+  /** Píldora de la barra: calendario + mes completo + flecha. */
+  pastilla?: boolean;
 };
 
 /**
@@ -92,6 +114,7 @@ type Props = {
 export default function PeriodoSelectorTopBar({
   modoFiscal = false,
   acento = "violet",
+  pastilla = false,
 }: Props) {
   const {
     periodo,
@@ -109,8 +132,16 @@ export default function PeriodoSelectorTopBar({
   const [visible, setVisible] = useState(false);
   const [mesesAbiertos, setMesesAbiertos] = useState(false);
   const [mesFlash, setMesFlash] = useState(false);
+  const [hoy, setHoy] = useState(() => new Date());
   const rootRef = useRef<HTMLDivElement>(null);
   const mesPrevRef = useRef(periodo.mes);
+
+  useEffect(() => {
+    const ahora = new Date();
+    const siguiente = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1, 0, 0, 1);
+    const id = window.setTimeout(() => setHoy(new Date()), Math.max(1000, siguiente.getTime() - ahora.getTime()));
+    return () => window.clearTimeout(id);
+  }, [hoy]);
 
   const referencia = modoFiscal ? periodoFiscalVigente : periodoHoy;
   const enReferencia = esMismoPeriodo(periodo, referencia);
@@ -178,7 +209,8 @@ export default function PeriodoSelectorTopBar({
         e.preventDefault();
         setPeriodoMes(periodo.mes - 1);
       }
-      if (e.key === "ArrowRight" && periodo.mes < 11) {
+      const bloqueado = pastilla && (periodo.anio > hoy.getFullYear() || (periodo.anio === hoy.getFullYear() && periodo.mes >= hoy.getMonth()));
+      if (e.key === "ArrowRight" && periodo.mes < 11 && !bloqueado) {
         e.preventDefault();
         setPeriodoMes(periodo.mes + 1);
       }
@@ -189,24 +221,37 @@ export default function PeriodoSelectorTopBar({
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [abierto, mesesAbiertos, periodo.mes, setPeriodoMes]);
+  }, [abierto, mesesAbiertos, periodo.mes, periodo.anio, pastilla, hoy, setPeriodoMes]);
 
-  return (
-    <div ref={rootRef} className="relative hidden lg:flex items-center self-center">
+  if (!pastilla) return (
+    <div ref={rootRef} className="relative hidden items-center self-center lg:flex">
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
         aria-label={`Periodo ${mesCorto} ${periodo.anio}. Hoy día ${diaHoy}`}
         aria-expanded={abierto}
         title={`${modoFiscal ? "Periodo fiscal" : "Periodo de consulta"}: ${periodoLabel(periodo)} · Hoy ${diaHoy}`}
-        className={`relative inline-flex items-center justify-center gap-2 h-9 pl-2.5 pr-3 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 transition-[background-color,transform] duration-150 ${EASE} active:scale-[0.97] outline-none focus-visible:ring-2 ${colorAnillo}`}
+        className={
+          pastilla
+            ? "relative inline-flex h-[42px] items-center gap-2 rounded-full px-3.5 text-[#1a164d] outline-none"
+            : `relative inline-flex items-center justify-center gap-2 h-9 pl-2.5 pr-3 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 transition-[background-color,transform] duration-150 ${EASE} active:scale-[0.97] outline-none focus-visible:ring-2 ${colorAnillo}`
+        }
       >
-        <CalendarioConDia dia={diaHoy} acentoClass={colorTexto} />
+        <CalendarioConDia dia={diaHoy} acentoClass={pastilla ? "text-[#1a164d]" : colorTexto} />
         <span
-          className={`hidden xl:inline text-[11px] font-bold leading-none tabular-nums ${colorTexto}`}
+          className={
+            pastilla
+              ? "text-[15px] font-bold leading-none text-[#1a164d] dark:text-white"
+              : `hidden xl:inline text-[11px] font-bold leading-none tabular-nums ${colorTexto}`
+          }
         >
-          {mesCorto} {periodo.anio}
+          {pastilla ? `${MESES_NOM[periodo.mes]} ${periodo.anio}` : `${mesCorto} ${periodo.anio}`}
         </span>
+        {pastilla ? (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        ) : null}
         {!enReferencia && (
           <span
             className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${colorPunto} ring-2 ring-[#fafbfc] dark:ring-slate-900`}
@@ -343,6 +388,140 @@ export default function PeriodoSelectorTopBar({
           )}
         </div>
       )}
+    </div>
+  );
+
+  const anioHoy = hoy.getFullYear();
+  const mesHoy = hoy.getMonth();
+  const puedeAnioAnterior = aniosDisponibles.includes(periodo.anio - 1);
+  const puedeAnioSiguiente = aniosDisponibles.includes(periodo.anio + 1) && periodo.anio < anioHoy;
+  const mesBloqueado = (mes: number) =>
+    periodo.anio > anioHoy || (periodo.anio === anioHoy && mes > mesHoy);
+
+  return (
+    <div ref={rootRef} className="relative h-[42px] w-max">
+      <div className="invisible flex h-[42px] items-center gap-2 border border-transparent pl-[6px] pr-3" aria-hidden>
+        <span className="h-8 w-8 shrink-0" />
+        <span className="flex flex-col">
+          <span className="whitespace-nowrap text-[13px] font-bold leading-tight">
+            {MESES_NOM[periodo.mes]} {periodo.anio}
+          </span>
+          <span className="text-[11px] leading-tight">{DIAS[hoy.getDay()]}</span>
+        </span>
+        <span className="h-3.5 w-3.5 shrink-0" />
+      </div>
+      <div
+        data-open={visible ? "true" : "false"}
+        className="rdc-periodo-pieza absolute right-0 top-0 z-50 overflow-hidden bg-white shadow-[0_8px_24px_rgba(26,22,77,0.1)] dark:border-[#2a2944] dark:bg-[#1a1930]"
+        style={{ width: visible ? 340 : "100%", borderRadius: visible ? 26 : 999 }}
+        role={visible ? "dialog" : undefined}
+        aria-label="Periodo"
+      >
+        <div className={`rdc-periodo-banda flex h-[42px] items-center gap-2 pl-[6px] pr-3 ${visible ? "bg-[#f1ecff] dark:bg-[rgba(124,58,237,0.18)]" : ""}`}>
+          <FechaHoyCirculo hoy={hoy} />
+          <span className="relative h-full min-w-0 flex-1">
+            <span className={`rdc-periodo-fade absolute inset-0 flex items-center ${visible ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+              <span className="flex min-w-0 flex-col items-start">
+                <span className="whitespace-nowrap text-[13px] font-bold leading-tight text-[#1a164d] dark:text-white">
+                  {MESES_NOM[periodo.mes]} {periodo.anio}
+                </span>
+                <span className="text-[11px] leading-tight text-[#1a164d] opacity-70 dark:text-white">{DIAS[hoy.getDay()]}</span>
+              </span>
+            </span>
+            <span className={`rdc-periodo-fade absolute inset-0 flex items-center ${visible ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+              <span className="flex min-w-0 flex-col items-start">
+                <span className="text-[11px] font-semibold leading-none text-[#6d28d9] dark:text-[#c4b5fd]">Hoy</span>
+                <span className="mt-0.5 whitespace-nowrap text-[13px] font-semibold leading-none text-[#1a164d] dark:text-white">{fechaLarga(hoy)}</span>
+              </span>
+            </span>
+          </span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            aria-hidden
+            className={`rdc-periodo-fade shrink-0 text-[#1a164d] dark:text-white ${visible ? "opacity-0" : "opacity-100"}`}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+          <button
+            type="button"
+            tabIndex={visible ? 0 : -1}
+            onClick={() => {
+              irAPeriodoActual();
+              setAbierto(false);
+            }}
+            className={`rdc-periodo-fade absolute top-1/2 right-2 z-20 -translate-y-1/2 rounded-full bg-[#1a164d] px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap text-white ${visible ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          >
+            Ir a hoy
+          </button>
+        </div>
+        <div className="rdc-periodo-cuerpo" inert={visible ? undefined : true}>
+          <div className="min-h-0 overflow-hidden">
+            <div className="flex items-center justify-between px-3 pt-3">
+              <button
+                type="button"
+                aria-label="Año anterior"
+                disabled={!puedeAnioAnterior}
+                onClick={() => setPeriodoAnio(periodo.anio - 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#1a164d] disabled:pointer-events-none disabled:opacity-25 dark:text-white"
+              >
+                <ChevronLeft />
+              </button>
+              <span className="text-[15px] font-bold tabular-nums text-[#1a164d] dark:text-white">{periodo.anio}</span>
+              <button
+                type="button"
+                aria-label="Año siguiente"
+                disabled={!puedeAnioSiguiente}
+                onClick={() => setPeriodoAnio(periodo.anio + 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#1a164d] disabled:pointer-events-none disabled:opacity-25 dark:text-white"
+              >
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="mt-2 grid grid-cols-4 gap-1.5 px-3 pb-3" role="listbox" aria-label="Meses">
+              {MESES_NOM.map((nombre, i) => {
+                const activo = i === periodo.mes;
+                const bloqueado = mesBloqueado(i);
+                return (
+                  <button
+                    key={nombre}
+                    type="button"
+                    role="option"
+                    aria-selected={activo}
+                    disabled={bloqueado}
+                    onClick={() => {
+                      setPeriodoMes(i);
+                      setAbierto(false);
+                    }}
+                    className={`h-8 rounded-full text-[12px] font-semibold ${
+                      activo
+                        ? "text-white"
+                        : bloqueado
+                          ? "cursor-default text-[#c7c7cc] dark:text-[#5c5c6e]"
+                          : "text-[#1a164d] hover:bg-[#f2f2f7] dark:text-white dark:hover:bg-white/10"
+                    }`}
+                    style={activo ? { backgroundColor: "#1a164d" } : undefined}
+                  >
+                    {nombre.slice(0, 3)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-label={`Periodo ${MESES_NOM[periodo.mes]} ${periodo.anio}. Hoy ${fechaLarga(hoy)}`}
+          aria-expanded={abierto}
+          tabIndex={visible ? -1 : 0}
+          onClick={() => setAbierto(true)}
+          className={`absolute inset-0 z-10 rounded-[inherit] outline-none ${visible ? "pointer-events-none" : ""}`}
+        />
+      </div>
     </div>
   );
 }

@@ -477,7 +477,7 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
     activaId === "imss" ? "#1a8f6a" : activaId === "estatales" ? "#2a2470" : "#1a5bc4";
 
   return (
-    <div className="max-w-2xl mx-auto w-full space-y-3 pb-8 pt-0">
+    <div className="w-full space-y-3 pb-8 pt-0 md:space-y-4">
       <PortalDeclaracionesHero
         mes={MESES_NOM[periodoVista.mes] ?? ""}
         anio={periodoVista.anio}
@@ -513,7 +513,7 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
       <div className="overflow-x-hidden">
         <div
           key={claveVista}
-          className={`space-y-2 min-[431px]:space-y-4 ${
+          className={`flex flex-col gap-2 min-[431px]:gap-4 md:block ${
             skipSlideInicial.current
               ? ""
               : slideDirRef.current === "next"
@@ -528,7 +528,9 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
             );
           }}
         >
-      <div>
+      <div className="max-md:contents md:flex md:items-start md:gap-[18px]">
+      <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-col md:gap-[18px]">
+      <div className="max-md:order-1">
         <PortalSectionTitle icon={<IconoPasos />}>Progreso</PortalSectionTitle>
         <div className="rounded-2xl border border-[#eef0f4] bg-white p-4 shadow-[0_1px_3px_rgba(26,22,77,0.06)]">
           <FlujoCumplimientoTimeline
@@ -543,20 +545,8 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
         </div>
       </div>
 
-      {registro ? (
-        <ImpuestosPeriodoDocumentos
-          cliente={cliente}
-          registro={registro}
-          periodo={periodoVista}
-          seleccionForzada={activaId}
-          onSeleccion={setObligacionId}
-          embebido
-          listo={pasoInfo.paso >= 3}
-        />
-      ) : null}
-
       {hayPreview && registro ? (
-        <div id="previo-validacion" className="scroll-mt-24">
+        <div id="previo-validacion" className="scroll-mt-24 max-md:order-3">
           <PortalSectionTitle icon={<IconoLista />}>Resumen del mes</PortalSectionTitle>
           <section className={portalCard}>
             {validado && debeMostrarAlertaLimite(registroRaw) ? (
@@ -573,9 +563,35 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
           </section>
         </div>
       ) : null}
+      <div className="max-md:order-8">
+      <HistorialImpuestosPanel cliente={cliente} bloque="historial" />
+      </div>
+      </div>
+      <div className="contents md:flex md:w-[42%] md:shrink-0 md:flex-col md:gap-[18px]">
+      {registro ? (
+        <div className="max-md:order-2">
+        <ImpuestosPeriodoDocumentos
+          cliente={cliente}
+          registro={registro}
+          periodo={periodoVista}
+          seleccionForzada={activaId}
+          onSeleccion={setObligacionId}
+          embebido
+          listo={pasoInfo.paso >= 3}
+        />
+        </div>
+      ) : null}
+      <div className="max-md:order-5">
+      <PortalCierreIngresosGastos cliente={cliente} />
+      </div>
+      <div className="max-md:order-9">
+      <HistorialImpuestosPanel cliente={cliente} bloque="dudas" />
+      </div>
+      </div>
+      </div>
 
       {validado && todosPagosValidados(registro, catsCliente) && (
-        <div className="flex items-center gap-3 bg-white rounded-2xl px-4 py-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-4 max-md:order-4 md:mt-[18px]">
           <span className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -602,10 +618,8 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
         </div>
       )}
 
-      <PortalCierreIngresosGastos cliente={cliente} />
-
       {catsExt.length > 0 && registro && (
-        <div id="pago-extemporaneo" className="scroll-mt-24">
+        <div id="pago-extemporaneo" className="scroll-mt-24 max-md:order-6 md:mt-[18px]">
           <PortalSection title="Pago extemporáneo" collapsible>
           <p className="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
             Nueva declaración y línea de captura tras vencer el plazo. No requiere validar importes;
@@ -637,6 +651,7 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
           <PortalSection
             title={`REPSE · ${periodoRepseLabel(pRepse)}`}
             collapsible
+            className="max-md:order-7 md:mt-[18px]"
           >
             <p className="text-xs font-bold text-slate-500 mb-4 leading-relaxed">
               Declaraciones informativas cuatrimestrales (sin pago).
@@ -673,7 +688,6 @@ export default function PortalCumplimientoVista({ cliente }: Props) {
         );
       })()}
 
-      <HistorialImpuestosPanel cliente={cliente} />
         </div>
       </div>
 
@@ -995,7 +1009,7 @@ function ImpuestosPeriodoDocumentos({
   }
 
   return (
-    <div id="documentos-periodo" className="scroll-mt-24">
+    <div id="documentos-periodo" className="scroll-mt-24 md:col-span-12">
       <PortalSectionTitle icon={<IconoDocumento />}>
         Documentos del periodo
       </PortalSectionTitle>

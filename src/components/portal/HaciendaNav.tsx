@@ -168,7 +168,7 @@ export default function HaciendaNav({ variante = "sidebar" }: Props) {
                 aria-selected={activo}
                 className={`relative z-10 shrink-0 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full text-xs font-bold transition-colors duration-200 ${
                   activo
-                    ? "text-white dark:text-[#1c1c1e]"
+                    ? "text-white"
                     : "text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white/80"
                 }`}
               >

@@ -20,12 +20,12 @@ export default function PortalSectionTitle({
 }: Props) {
   return (
     <div
-      className={`flex items-center justify-between gap-2 mb-3 px-0.5 ${className}`}
+      className={`mb-3 flex items-center justify-between gap-2 px-0.5 md:mb-[10px] ${className}`}
     >
       <h2 className="flex items-center gap-2 text-[clamp(15px,4.2vw,18px)] font-semibold text-[var(--portal-ink)] dark:text-slate-200">
         {icon ? (
           <span
-            className="opacity-70 shrink-0 text-[var(--portal-navy)]"
+            className="shrink-0 text-[var(--portal-navy)] opacity-70 dark:text-[#7c3aed] dark:opacity-100"
             aria-hidden
           >
             {icon}

@@ -114,9 +114,8 @@ export default function PortalDeclaracionesHero({
 
   return (
     <section
-      className="relative -mx-3 overflow-hidden text-white min-[431px]:-mx-4 sm:-mx-6 lg:-mx-8"
+      className="rdc-hero-tope rdc-hero-tarjeta relative -mx-3 overflow-hidden text-white min-[431px]:-mx-4 sm:-mx-6 md:mx-0"
       style={{
-        borderRadius: "0 0 28px 28px",
         background: "linear-gradient(to bottom, #2b2d33, #1c1d22)",
       }}
     >
@@ -130,10 +129,12 @@ export default function PortalDeclaracionesHero({
         }}
       />
       <div
-        className={`relative px-5 pt-[calc(env(safe-area-inset-top)+3.5rem+12px)] ${
+        className={`rdc-hero-aire relative px-5 pt-[calc(env(safe-area-inset-top)+3.5rem+12px)] ${
           listo || pagado ? "pb-5" : "pb-3"
         }`}
       >
+        <div className="md:flex md:items-center md:gap-6">
+        <div className="min-w-0 md:min-w-[280px] md:flex-1">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1">
@@ -206,8 +207,9 @@ export default function PortalDeclaracionesHero({
             <IconoPaso paso={paso} quieto={quieto} />
           </div>
         </div>
+        </div>
 
-        <div className="mt-3">
+        <div className="mt-3 md:mt-0 md:w-[min(280px,36%)] md:shrink-0">
         {pagado ? (
           <div className="text-center">
             <p className="text-[48px] font-bold leading-none">✓</p>
@@ -227,6 +229,7 @@ export default function PortalDeclaracionesHero({
         ) : (
           <HeroCalculando mes={mes} paso={paso} nombrePaso={nombrePaso} />
         )}
+        </div>
         </div>
       </div>
       <style>{`@keyframes rdc-paso-fade{from{opacity:0}to{opacity:1}}.rdc-paso-fade{animation:rdc-paso-fade 200ms ease}@keyframes rdc-engranaje{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.rdc-paso-fade,.rdc-engranaje{animation:none}}`}</style>

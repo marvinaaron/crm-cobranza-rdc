@@ -66,6 +66,15 @@ export default function MetodoPagoHonorarios({
 }: Props) {
   const [sheetAbierta, setSheetAbierta] = useState(false);
   const [montoListo, setMontoListo] = useState(false);
+  const [escritorio, setEscritorio] = useState(false);
+  const [verTodosMeses, setVerTodosMeses] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const aplicar = () => setEscritorio(mq.matches);
+    aplicar();
+    mq.addEventListener("change", aplicar);
+    return () => mq.removeEventListener("change", aplicar);
+  }, []);
   const todosPagos = useMemo((): PagoHonorarioStripe[] => {
     if (pagosProp && pagosProp.length > 0) return pagosProp;
     if (montoHonorarios > 0) return [{ periodo, montoHonorarios }];
@@ -205,7 +214,7 @@ export default function MetodoPagoHonorarios({
         </div>
         <div className={embebido ? "" : "overflow-hidden rounded-2xl border border-[#eef0f4] bg-white shadow-[0_1px_3px_rgba(26,22,77,0.06)]"}>
           <ul>
-            {todosPagos.map((p) => {
+            {(escritorio && !verTodosMeses ? todosPagos.slice(0, 6) : todosPagos).map((p) => {
               const clave = clavePeriodo(p.periodo);
               const activo = seleccionados.has(clave);
               const limite = getFechaLimiteDate(cliente, p.periodo);
@@ -240,6 +249,17 @@ export default function MetodoPagoHonorarios({
                 </li>
               );
             })}
+            {escritorio && todosPagos.length > 6 ? (
+              <li className="border-b border-[#eef0f4]">
+                <button
+                  type="button"
+                  onClick={() => setVerTodosMeses((v) => !v)}
+                  className="flex h-11 w-full items-center justify-center text-[14px] font-semibold text-[#1a164d]"
+                >
+                  {verTodosMeses ? "Ver menos" : `Ver todos (${todosPagos.length})`}
+                </button>
+              </li>
+            ) : null}
               {extras.map((e) => {
                 const activo = extrasSeleccionados
                   ? extrasSeleccionados.has(e.id)
@@ -285,7 +305,7 @@ export default function MetodoPagoHonorarios({
           type="button"
           onClick={abrirSheet}
           disabled={!puedePagar}
-          className="sticky bottom-2 mt-3 flex h-12 w-full items-center justify-center rounded-[14px] bg-[#1a164d] text-[15px] font-semibold text-white disabled:opacity-45"
+          className="sticky bottom-2 mt-3 flex h-12 w-full items-center justify-center rounded-[14px] bg-[#1a164d] text-[15px] font-semibold text-white disabled:opacity-45 md:static"
         >
           <span className="inline-flex items-baseline gap-1 leading-none">
             Pagar <AnimatedAmount value={montoActivo} />

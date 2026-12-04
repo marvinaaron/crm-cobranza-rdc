@@ -126,7 +126,8 @@ export default function PortalSatView({ cliente }: Props) {
       : opinion?.mensaje ?? ui.detalle;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-7 pb-8 w-full pt-2 sm:pt-3">
+    <div className="flex w-full flex-col gap-7 pb-8 pt-2 sm:pt-3 md:block">
+      <div className="max-md:order-1 md:mb-[18px]">
       <PortalPageHeader
         eyebrow="SAT"
         title="Situación fiscal"
@@ -142,8 +143,10 @@ export default function PortalSatView({ cliente }: Props) {
           </span>
         }
       />
+      </div>
 
-      <PortalSection title="Opinión de cumplimiento (32-D)">
+      <div className="max-md:contents md:flex md:items-start md:gap-[18px]">
+      <PortalSection title="Opinión de cumplimiento (32-D)" className="max-md:order-2 md:min-w-0 md:flex-1">
         <div className="space-y-4">
           {/* Encabezado: etiqueta + botón Actualizar */}
           <div className="flex items-center justify-between gap-3">
@@ -213,7 +216,7 @@ export default function PortalSatView({ cliente }: Props) {
         </div>
       </PortalSection>
 
-      <PortalSection title="Documentos">
+      <PortalSection title="Documentos" className="max-md:order-3 md:w-[42%] md:shrink-0">
         <div className="grid gap-3 sm:grid-cols-2">
           <DocumentoFila
             titulo="Constancia de situación fiscal"
@@ -230,7 +233,8 @@ export default function PortalSatView({ cliente }: Props) {
         </div>
       </PortalSection>
 
-      <PortalSection title="e.firma (FIEL)">
+      </div>
+      <PortalSection title="e.firma (FIEL)" className="max-md:order-4 md:mt-[18px]">
         <div>
           {!efirma?.tieneEfirma ? (
             <p className="text-sm font-bold text-slate-500">

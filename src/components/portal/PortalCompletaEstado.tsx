@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin } from "lucide-react";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import { usePresencia } from "@/hooks/usePresencia";
 import { usePortalPerfil } from "@/components/portal/PortalPerfilContext";
 import { PortalCampoSelect } from "@/components/portal/PortalCampo";
 import { ESTADOS_MX, esClaveEstadoMx } from "@/lib/estados-mx";
@@ -58,7 +59,8 @@ export default function PortalCompletaEstado() {
     setAbierto(!avisoOmitido());
   }, [falta, perfil]);
 
-  useScrollLock(abierto);
+  const presencia = usePresencia(montado && abierto);
+  useScrollLock(presencia.presente);
 
   function cerrarPorAhora() {
     omitirAviso();
@@ -92,18 +94,21 @@ export default function PortalCompletaEstado() {
     }
   }
 
-  if (!montado || !abierto) return null;
+  if (!presencia.presente) return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[130] flex items-end justify-center bg-[rgba(15,23,42,0.42)]"
+      className={`rdc-hoja fixed inset-0 z-[130] flex items-end justify-center ${presencia.saliendo ? "rdc-saliendo" : ""}`}
       role="presentation"
+      onClick={() => setAbierto(false)}
     >
+      <div className={`rdc-scrim absolute inset-0 ${presencia.saliendo ? "rdc-saliendo" : ""}`} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="completa-perfil-titulo"
-        className="w-full rounded-t-[1.5rem] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_60px_rgba(15,23,42,0.18)]"
+        onClick={(e) => e.stopPropagation()}
+        className="rdc-hoja-panel rdc-sheet-anim relative w-full rounded-t-[1.5rem] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_60px_rgba(15,23,42,0.18)]"
       >
         <div className="mb-4 flex justify-center" aria-hidden>
           <span className="h-1 w-9 rounded-sm bg-[#d6d6e0]" />

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import { usePresencia } from "@/hooks/usePresencia";
 import { type Periodo } from "@/lib/clientes";
 import { useClientes } from "@/context/ClientesContext";
 import AccionesFacturaPdf from "@/components/AccionesFacturaPdf";
@@ -39,7 +40,8 @@ const PdfIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
 export default function FacturaHistorialIcono({ clienteId, periodo, pagado }: Props) {
   const { getFacturaPeriodo } = useClientes();
   const [abierto, setAbierto] = useState(false);
-  useScrollLock(abierto);
+  const presencia = usePresencia(abierto);
+  useScrollLock(presencia.presente);
 
   if (!pagado) return null;
 
@@ -78,20 +80,20 @@ export default function FacturaHistorialIcono({ clienteId, periodo, pagado }: Pr
         <PdfIcon />
       </button>
 
-      {abierto && (
+      {presencia.presente && (
         <div
-          className="fixed inset-0 z-[100] flex items-end lg:items-center justify-center p-0 lg:p-4"
+          className={`rdc-hoja fixed inset-0 z-[100] flex items-end justify-center ${presencia.saliendo ? "rdc-saliendo" : ""}`}
           role="dialog"
           aria-modal="true"
           aria-label="Factura PDF"
         >
           <button
             type="button"
-            className="absolute inset-0 bg-slate-900/60"
+            className={`rdc-scrim absolute inset-0 ${presencia.saliendo ? "rdc-saliendo" : ""}`}
             aria-label="Cerrar"
             onClick={() => setAbierto(false)}
           />
-          <div className="rdc-glass-sheet rdc-sheet-anim rdc-sheet-up relative w-full lg:max-w-lg max-h-[90vh] bg-white dark:bg-slate-900 lg:rounded-[1.75rem] shadow-2xl flex flex-col overflow-hidden mx-0 lg:mx-4">
+          <div className="rdc-hoja-panel rdc-glass-sheet rdc-sheet-anim rdc-sheet-up relative w-full max-h-[90vh] bg-white dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden">
             <div className="rdc-sheet-handle mt-2.5 mb-1 lg:hidden" aria-hidden />
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/10 shrink-0">
               <p className="text-[10px] font-black uppercase tracking-widest text-slate-700">

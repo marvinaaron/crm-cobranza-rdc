@@ -1,14 +1,14 @@
 /** Lenguaje visual del portal: iOS / Savio. Fondo gris, bloques blancos, navy. */
 
 export const portalPage =
-  "max-w-2xl mx-auto space-y-7 pb-8 w-full pt-5 sm:pt-6";
+  "space-y-7 pb-8 w-full pt-5 sm:pt-6";
 
 export const portalInicioPage =
-  "max-w-xl mx-auto space-y-5 pb-10 w-full pt-0 px-1";
+  "space-y-5 pb-10 w-full pt-0";
 
 /** Visor fiscal / tablas anchas. */
 export const portalPageWide =
-  "max-w-5xl mx-auto space-y-7 pb-8 w-full pt-5 sm:pt-6";
+  "space-y-7 pb-8 w-full pt-5 sm:pt-6";
 
 export const portalCard =
   "bg-[var(--portal-card)] rounded-[var(--portal-radius-lg)] p-4 shadow-[var(--portal-shadow-card)]";

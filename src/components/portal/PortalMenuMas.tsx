@@ -212,6 +212,7 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
     const inputHonorarios = useRef<HTMLInputElement>(null);
     const inputImpuestos = useRef<HTMLInputElement>(null);
     const [hoja, setHoja] = useState<Hoja>(null);
+    const [saliendo, setSaliendo] = useState(false);
     const [meses, setMeses] = useState<MesPendiente[]>([]);
     const [marcados, setMarcados] = useState<string[]>([]);
     const [impuestos, setImpuestos] = useState<ImpuestoPendiente[]>([]);
@@ -612,10 +613,16 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
       : 0;
 
     const cerrar = () => {
-      setHoja(null);
-      setError(null);
-      setAviso(null);
-      setCorrigiendoId(null);
+      if (saliendo) return;
+      setSaliendo(true);
+      const ms = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 150 : 350;
+      window.setTimeout(() => {
+        setHoja(null);
+        setSaliendo(false);
+        setError(null);
+        setAviso(null);
+        setCorrigiendoId(null);
+      }, ms);
     };
 
     const marco = (titulo: string, cuerpo: ReactNode) => (
@@ -646,14 +653,14 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                   )
                 : null}
               {hoja === "meses" ? (
-                <div className="fixed inset-0 z-[80] flex items-end bg-slate-950/40">
+                <div className={`rdc-hoja fixed inset-0 z-[80] flex items-end ${saliendo ? "rdc-saliendo" : ""}`}>
                   <button
                     type="button"
-                    className="absolute inset-0"
+                    className={`rdc-scrim absolute inset-0 ${saliendo ? "rdc-saliendo" : ""}`}
                     aria-label="Cerrar"
                     onClick={cerrar}
                   />
-                  <div className="relative w-full rounded-t-[20px] bg-white p-5 shadow-xl">
+                  <div className="rdc-hoja-panel rdc-sheet-anim relative w-full rounded-t-[20px] bg-white p-5 shadow-xl">
                     <p className="text-[17px] font-bold text-[#1a164d]">
                       ¿Qué meses cubre este pago?
                     </p>
@@ -724,19 +731,19 @@ const PortalMenuMas = forwardRef<MenuMasApi, { cliente: Cliente | null }>(
                 : null}
               {hoja === "solicitudes" ? (
                 <div
-                  className="fixed inset-0 z-[80] flex items-end"
+                  className={`rdc-hoja fixed inset-0 z-[80] flex items-end ${saliendo ? "rdc-saliendo" : ""}`}
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby="solicitudes-titulo"
                 >
                   <button
                     type="button"
-                    className="absolute inset-0 bg-slate-900/50 backdrop-blur-md"
+                    className={`rdc-scrim absolute inset-0 ${saliendo ? "rdc-saliendo" : ""}`}
                     aria-label="Cerrar"
                     onClick={cerrar}
                   />
                   <div
-                    className="rdc-sheet-anim rdc-sheet-up relative flex w-full flex-col overflow-hidden bg-[#f5f5f9] dark:bg-[#0f0e1a]"
+                    className="rdc-hoja-panel rdc-sheet-anim rdc-sheet-up relative flex w-full flex-col overflow-hidden bg-[#f5f5f9] dark:bg-[#0f0e1a]"
                     style={{ height: "calc(100dvh - 40px)" }}
                   >
                     <div className="rdc-sheet-handle mt-2.5 shrink-0" aria-hidden />

@@ -277,8 +277,8 @@ export default function VisorFiscalView({
                 Revisado por tu despacho. Es la base de tu declaración.
               </p>
               {hayCierre ? (
-                <div className="grid gap-3 lg:gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
-                  <div className="space-y-3 min-w-0">
+                <div className="grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)] md:items-start md:gap-[18px]">
+                  <div className="min-w-0 space-y-3">
                     <div className="grid grid-cols-3 gap-2 sm:gap-3">
                       <TarjetaCifra
                         label="Ingresos"
@@ -303,6 +303,7 @@ export default function VisorFiscalView({
                       anio={anioGrafica}
                     />
                   </div>
+                  <div className="flex flex-col gap-[18px]">
                   <PanelCierreLateral
                     tituloPeriodo={
                       unMes
@@ -331,6 +332,7 @@ export default function VisorFiscalView({
                       )
                     }
                   />
+                  </div>
                 </div>
               ) : (
                 <section
@@ -354,7 +356,8 @@ export default function VisorFiscalView({
           ) : data ? (
             <>
               {hayCfdi && data.resumenMes ? (
-                <div className="grid gap-3 lg:grid-cols-2 lg:items-stretch">
+                <div className="grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)] md:items-start md:gap-[18px]">
+                  <div>
                   <ResumenMes
                     resumen={data.resumenMes}
                     perfil={data.perfil}
@@ -362,6 +365,8 @@ export default function VisorFiscalView({
                     modo={modo}
                     clienteId={clienteId}
                   />
+                  </div>
+                  <div>
                   <GraficoIngresosEgresos
                     puntos={data.tendenciaAnual ?? []}
                     mesesActivos={
@@ -370,6 +375,7 @@ export default function VisorFiscalView({
                     }
                     anio={data.periodo.anioHasta ?? data.periodo.anio}
                   />
+                  </div>
                 </div>
               ) : (
                 <section

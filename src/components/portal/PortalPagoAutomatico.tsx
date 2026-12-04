@@ -134,7 +134,7 @@ export function OfertaPagoAutomatico({
 
   return (
     <div
-      className="rounded-[18px] p-[1.5px] shadow-[0_6px_24px_rgba(99,91,255,0.18)]"
+      className="rounded-[18px] p-[1.5px] shadow-[0_6px_24px_rgba(99,91,255,0.18)] md:col-span-12 md:order-4"
       style={{
         backgroundImage: "linear-gradient(135deg, #635BFF, #a78bfa, #7c3aed, #635BFF)",
         backgroundSize: quieto ? "100% 100%" : "300% 300%",
@@ -236,7 +236,7 @@ export function AvisoCobroFallido({
   const [error, setError] = useState<string | null>(null);
   if (!suscripcion?.cobroFallido || suscripcion.estado === "cancelado") return null;
   return (
-    <div className="rounded-2xl bg-[#FFF4E8] px-4 py-3">
+    <div className="rounded-2xl bg-[#FFF4E8] px-4 py-3 md:col-span-12 md:order-1">
       <p className="text-[14px] font-semibold text-[#F28C28]">
         No pudimos cobrar tu tarjeta. Actualízala en Stripe
       </p>

@@ -51,9 +51,9 @@ type FilaCategoria = {
   totalPagado: number;
 };
 
-type Props = { cliente: Cliente };
+type Props = { cliente: Cliente; bloque?: "ambos" | "historial" | "dudas" };
 
-export default function HistorialImpuestosPanel({ cliente }: Props) {
+export default function HistorialImpuestosPanel({ cliente, bloque = "ambos" }: Props) {
   const router = useRouter();
   const {
     getHistorialImpuestosCliente,
@@ -178,7 +178,7 @@ export default function HistorialImpuestosPanel({ cliente }: Props) {
 
   return (
     <>
-      {algunaActiva && (
+      {(bloque === "ambos" || bloque === "historial") && algunaActiva && (
         <section>
           <PortalSectionTitle
             icon={<IconoCalendario />}
@@ -209,6 +209,7 @@ export default function HistorialImpuestosPanel({ cliente }: Props) {
         </section>
       )}
 
+      {(bloque === "ambos" || bloque === "dudas") && (
       <section>
         <PortalSectionTitle icon={<IconoPregunta />}>
           ¿Dudas con tus impuestos?
@@ -237,10 +238,13 @@ export default function HistorialImpuestosPanel({ cliente }: Props) {
           </div>
         </div>
       </section>
+      )}
 
+      {bloque !== "historial" ? (
       <div className="mt-8 text-center">
         <PortalInvitarAmigos />
       </div>
+      ) : null}
     </>
   );
 }

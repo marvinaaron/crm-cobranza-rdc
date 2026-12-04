@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import { usePresencia } from "@/hooks/usePresencia";
 
 type Tono = "danger" | "warning" | "info";
 
@@ -119,9 +120,10 @@ export default function ConfirmDialog({
     if (open) setTexto("");
   }, [open]);
 
-  useScrollLock(open);
+  const presencia = usePresencia(open);
+  useScrollLock(presencia.presente);
 
-  if (!open || !mounted) return null;
+  if (!presencia.presente || !mounted) return null;
 
   const requiereTexto = Boolean(confirmacionEscrita);
   const textoCoincide =
@@ -142,11 +144,16 @@ export default function ConfirmDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+      style={{
+        opacity: presencia.visible ? 1 : 0,
+        transition: "opacity 0.35s ease",
+      }}
       onClick={onCancelar}
     >
+      <div className="rdc-scrim absolute inset-0" />
       <div
-        className="relative w-full max-w-md rounded-3xl bg-white p-7 pt-10 shadow-2xl ring-1 ring-slate-200"
+        className="relative z-10 w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-[#eef0f4] dark:bg-[#1a1930] dark:ring-[#2a2944]"
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

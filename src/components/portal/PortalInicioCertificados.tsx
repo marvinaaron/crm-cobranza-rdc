@@ -108,7 +108,7 @@ export default function PortalInicioCertificados() {
   const sello = data?.sello;
 
   return (
-    <section>
+    <section id="certificados">
       <PortalSectionTitle
         icon={
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

@@ -211,7 +211,7 @@ export default function PortalInicioHeroPendientes({
         ))}
       </div>
       {varios ? (
-        <div className="mt-2 flex items-center justify-center gap-2">
+        <div className="mt-3 flex items-center justify-center gap-2">
           {slides.map((slide, i) =>
             i === index ? (
               <PuntoActivo key={anilloKey} ciclo={anilloKey} reduce={reduce} />

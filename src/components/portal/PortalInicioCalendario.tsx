@@ -151,7 +151,7 @@ export default function PortalInicioCalendario({
     <section className="px-1">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-0.5">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#1a164d] dark:text-slate-200">
-          <span className="shrink-0 text-[#1a164d] opacity-70" aria-hidden>
+          <span className="shrink-0 text-[var(--portal-navy)] opacity-70 dark:text-[#7c3aed] dark:opacity-100" aria-hidden>
             <svg
               width="16"
               height="16"
@@ -360,7 +360,7 @@ function FechaCard({
         ) : (
           <span
             className="text-[11px] font-bold tabular-nums leading-none"
-            style={{ color }}
+            style={{ color: color === NAVY ? "var(--portal-ring-num-calmo)" : color }}
           >
             {Math.max(0, dias)}
           </span>

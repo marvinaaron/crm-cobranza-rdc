@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useClientes } from "@/context/ClientesContext";
 import { useEsMovil } from "@/hooks/useEsMovil";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import { usePresencia } from "@/hooks/usePresencia";
 import {
   type Notificacion,
   type DestinatarioNotificacion,
@@ -91,10 +92,29 @@ export default function NotificacionesBell({
     "izquierda"
   );
   const wrapRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLButtonElement>(null);
+  const esCliente = destinatario === "cliente";
+  const presencia = usePresencia(abierto && esCliente);
+  const [origen, setOrigen] = useState("top right");
+  const [ancla, setAncla] = useState<{ top: number; right: number } | null>(null);
   const esMovil = useEsMovil();
   const usarModal = comoModal || esMovil;
-  const esCliente = destinatario === "cliente";
-  useScrollLock(abierto && (usarModal || esCliente));
+  useScrollLock((esCliente && presencia.presente) || (abierto && usarModal && !esCliente));
+
+  useEffect(() => {
+    if (!abierto || !esCliente) return;
+    const r = bellRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const desk = window.matchMedia("(min-width: 768px)").matches;
+    const panelW = desk ? 380 : window.innerWidth;
+    const panelH = desk ? window.innerHeight * 0.7 : window.innerHeight * 0.75;
+    const panelLeft = desk ? r.right - panelW : 0;
+    const panelTop = desk ? r.bottom + 12 : window.innerHeight - panelH;
+    const x = r.left + r.width / 2 - panelLeft;
+    const y = r.top + r.height / 2 - panelTop;
+    setOrigen(`${x}px ${y}px`);
+    setAncla(desk ? { top: panelTop, right: Math.max(12, window.innerWidth - r.right) } : null);
+  }, [abierto, esCliente]);
 
   // Decide hacia qué lado abrir el popup según el espacio disponible:
   // si la campana queda más cerca del borde izquierdo del viewport, abre
@@ -211,6 +231,7 @@ export default function NotificacionesBell({
           if (!abierto) setAbrirHacia(calcularLado());
           setAbierto((v) => !v);
         }}
+        ref={bellRef}
         className={
           claseBoton ?? `relative ${tamañoBoton} rounded-full transition-opacity ${tonoBoton}`
         }
@@ -297,22 +318,51 @@ export default function NotificacionesBell({
         )}
 
       {montado &&
-        abierto &&
+        presencia.presente &&
         esCliente &&
         createPortal(
-          <div className="fixed inset-0 z-[100] flex flex-col justify-end">
+          <div className="rdc-notif-hoja fixed inset-0 z-[100] flex flex-col justify-end">
             <button
               type="button"
-              className="absolute inset-0 bg-slate-950/40"
+              className={`absolute inset-0 ${ancla ? "" : "rdc-scrim"} ${presencia.saliendo ? "rdc-saliendo" : ""}`}
               aria-label="Cerrar"
               onClick={() => setAbierto(false)}
+              style={
+                ancla
+                  ? {
+                      background: `radial-gradient(560px 460px at calc(100% - ${ancla.right + 12}px) ${Math.max(8, ancla.top - 16)}px, rgba(0,0,0,0.25), rgba(0,0,0,0) 72%)`,
+                      backdropFilter: "none",
+                      WebkitBackdropFilter: "none",
+                    }
+                  : undefined
+              }
             />
             <div
               role="dialog"
               aria-modal="true"
               aria-label={tituloModal ?? "Notificaciones"}
-              className="rdc-portal relative flex w-full max-w-none shrink-0 flex-col overflow-hidden rounded-t-[20px] bg-[#f5f5f9] dark:bg-[#0f0e1a]"
-              style={{ height: "75dvh", minHeight: "75dvh", maxHeight: "75dvh" }}
+              className={`rdc-notif-panel rdc-portal relative flex h-[75dvh] max-h-[75dvh] min-h-[75dvh] w-full max-w-none shrink-0 flex-col overflow-hidden rounded-t-[20px] bg-[#f5f5f9] dark:bg-[#0f0e1a] ${
+                presencia.saliendo ? "rdc-saliendo" : ""
+              }`}
+              style={{
+                ...(ancla
+                  ? { position: "fixed" as const, top: ancla.top, right: ancla.right, width: 380 }
+                  : {}),
+                transformOrigin: origen,
+                transform:
+                  typeof window !== "undefined" &&
+                  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? "none"
+                    : presencia.visible
+                      ? "scale(1)"
+                      : "scale(0.08)",
+                opacity: presencia.visible ? 1 : 0,
+                transition:
+                  typeof window !== "undefined" &&
+                  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? "opacity 0.15s ease"
+                    : "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease",
+              }}
               onClick={(e) => e.stopPropagation()}
             >
               <PortalCentroNotificaciones

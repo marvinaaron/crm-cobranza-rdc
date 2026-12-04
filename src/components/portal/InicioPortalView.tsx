@@ -477,9 +477,8 @@ export default function InicioPortalView({ cliente }: Props) {
   return (
     <div className={`${portalInicioPage} portal-reveal !pt-0 !px-0 !pb-0`}>
       <section
-        className="relative overflow-hidden text-white -mx-3 min-[431px]:-mx-4 sm:-mx-6 lg:-mx-8"
+        className="rdc-hero-tope rdc-hero-tarjeta relative overflow-hidden text-white -mx-3 min-[431px]:-mx-4 sm:-mx-6 md:mx-0"
         style={{
-          borderRadius: "0 0 28px 28px",
           backgroundColor: "#1a164d",
           backgroundImage:
             "linear-gradient(180deg, #1a164d 0%, #1a164d 55%, #2a1f6e 85%, #3b2a8a 100%)",
@@ -511,16 +510,16 @@ export default function InicioPortalView({ cliente }: Props) {
         ) : null}
 
         <div
-          className={`relative px-3 min-[431px]:px-4 sm:px-6 pt-[calc(env(safe-area-inset-top)+3.5rem+4px)] transition-opacity duration-500 ease-out ${
+          className={`rdc-hero-aire relative px-3 min-[431px]:px-4 sm:px-6 pt-[calc(env(safe-area-inset-top)+3.5rem+4px)] transition-opacity duration-500 ease-out ${
             navidad ? "pb-4" : "pb-5"
           }`}
           style={{ opacity: heroReady ? 1 : 0 }}
         >
-          <div className="relative">
-            <div className="flex items-center gap-2">
-              <div className="@container min-w-0 flex-1">
+          <div className="relative md:flex md:items-center md:gap-4">
+            <div className="flex items-center gap-2 md:shrink-0 md:gap-4">
+              <div className="@container min-w-0 flex-1 md:w-max md:flex-none md:shrink-0 md:min-w-max md:self-center md:[container-type:normal]">
                 <h1
-                  className="font-extrabold text-[30px] text-white"
+                  className="rdc-saludo-hero text-[30px] font-extrabold text-white md:font-black md:whitespace-nowrap"
                   style={{
                     fontFamily: "var(--font-rdc-display, inherit)",
                     fontSize: "clamp(30px, 12cqi, 38px)",
@@ -529,19 +528,19 @@ export default function InicioPortalView({ cliente }: Props) {
                     color: "#ffffff",
                   }}
                 >
-                  <span className="block text-white">
-                    {saludoHora.texto},
+                  <span className="block text-white md:inline">
+                    {saludoHora.texto},{" "}
                   </span>
-                  <span className="block break-words text-white">{nombreSaludo}</span>
+                  <span className="block break-words text-white md:inline md:break-normal">{nombreSaludo}</span>
                 </h1>
 
-                <div className="mt-[14px] flex items-center gap-3 min-w-0">
+                <div className="mt-[14px] flex items-center gap-3 min-w-0 md:min-w-max md:shrink-0">
               <FichaFecha mes={mesCorto} dia={hoy.getDate()} navidad={navidad} />
-              <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-white leading-tight">
+              <div className="min-w-0 md:min-w-max md:shrink-0">
+                <p className="text-[14px] font-semibold text-white leading-tight md:whitespace-nowrap">
                   {navidad ? "¡Felices fiestas!" : DIAS_SEM[hoy.getDay()]}
                 </p>
-                <p className="mt-0.5 text-[14px] font-medium text-white/75 leading-snug">
+                <p className="mt-0.5 text-[14px] font-medium text-white/75 leading-snug md:whitespace-nowrap">
                   {contextoHero}
                 </p>
               </div>
@@ -549,7 +548,18 @@ export default function InicioPortalView({ cliente }: Props) {
               </div>
 
               {navidad ? (
-                <div className="relative shrink-0 self-center" aria-hidden>
+                <div className="hidden h-[88px] w-[98px] shrink-0 items-center justify-center self-center md:flex" aria-hidden>
+                  <img
+                    src="/navidad/santa.png"
+                    alt=""
+                    width={175}
+                    height={158}
+                    className="block h-[88px] w-auto object-contain"
+                  />
+                </div>
+              ) : null}
+              {navidad ? (
+                <div className="relative shrink-0 self-center md:hidden" aria-hidden>
                   <span
                     className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
                     style={{
@@ -565,12 +575,13 @@ export default function InicioPortalView({ cliente }: Props) {
                     alt=""
                     width={175}
                     height={158}
-                    className="relative block h-auto w-[150px] min-[360px]:w-[175px] max-w-[175px] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.25)]"
+                    className="relative block h-auto w-[150px] max-w-[175px] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.25)] min-[360px]:w-[175px]"
                   />
                 </div>
               ) : null}
             </div>
 
+            <div className="md:flex md:min-w-0 md:flex-1 md:flex-col md:justify-center">
             <PortalInicioHeroPendientes
               slides={slidesHero}
               onOpen={abrirDetalle}
@@ -579,17 +590,20 @@ export default function InicioPortalView({ cliente }: Props) {
               <button
                 type="button"
                 onClick={abrirLista}
-                className="relative z-[3] mt-2.5 text-[var(--portal-fs-sm)] font-medium text-white/70"
+                className="relative z-[3] mt-2.5 text-[var(--portal-fs-sm)] font-medium text-white/70 md:block md:text-right"
               >
                 Ver los {nPendientes} pendiente
                 {nPendientes === 1 ? "" : "s"} ›
               </button>
             ) : null}
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="space-y-5 bg-[#f5f5f9] -mx-3 min-[431px]:-mx-4 sm:-mx-6 lg:-mx-8 px-3 min-[431px]:px-4 sm:px-6 lg:px-8 pt-5 pb-2">
+      <div className="flex flex-col gap-5 bg-[#f5f5f9] -mx-3 px-3 pb-2 pt-5 min-[431px]:-mx-4 min-[431px]:px-4 sm:-mx-6 sm:px-6 md:mx-0 md:flex-row md:items-start md:gap-[18px] md:bg-transparent md:px-0">
+        <div className="contents md:flex md:w-[58%] md:flex-col md:gap-[18px]">
+        <div className="max-md:order-1">
         <PortalPlazosAnillos
           anillos={anillosVisibles}
           hoy={hoy}
@@ -603,36 +617,15 @@ export default function InicioPortalView({ cliente }: Props) {
             else abrirLista();
           }}
         />
-
-        <PortalInicioPagosCards
-          deudaHonorarios={deudaNeta}
-          fechaHonorarios={fechaLimiteDate}
-          pagadoMes={pagadoMes}
-          impuestosSat={satMonto}
-          fechaSat={fechaSat}
-          periodoFiscal={impuestosListos?.periodo ?? periodoFiscal}
-          mostrarHonorarios={portalMuestraHonorarios(cliente)}
-          hoy={hoy}
-          onAbrirSat={() => {
-            const sat = tarjetasPendientes.find((t) => t.tipo === "sat");
-            if (sat) abrirDetalle(sat.id);
-            else abrirLista();
-          }}
-          onAbrirHonorarios={() => {
-            const hon = tarjetasPendientes.find((t) => t.tipo === "honorarios");
-            if (hon) abrirDetalle(hon.id);
-            else abrirLista();
-          }}
-        />
+        </div>
 
         {portalMuestraSituacionFiscal(cliente) ? (
-          <PortalCarpetaInicio cliente={cliente} />
+          <div className="max-md:order-3">
+            <PortalCarpetaInicio cliente={cliente} />
+          </div>
         ) : null}
 
-        <PortalInicioCertificados />
-
-        <PortalInicioContadorCard />
-
+        <div className="max-md:order-5">
         <PortalInicioCalendario
           cliente={cliente}
           eventos={eventosCalendario}
@@ -667,6 +660,39 @@ export default function InicioPortalView({ cliente }: Props) {
             else abrirLista();
           }}
         />
+        </div>
+        </div>
+
+        <div className="contents md:flex md:w-[42%] md:flex-col md:gap-[18px]">
+        <div className="max-md:order-2">
+        <PortalInicioPagosCards
+          deudaHonorarios={deudaNeta}
+          fechaHonorarios={fechaLimiteDate}
+          pagadoMes={pagadoMes}
+          impuestosSat={satMonto}
+          fechaSat={fechaSat}
+          periodoFiscal={impuestosListos?.periodo ?? periodoFiscal}
+          mostrarHonorarios={portalMuestraHonorarios(cliente)}
+          hoy={hoy}
+          onAbrirSat={() => {
+            const sat = tarjetasPendientes.find((t) => t.tipo === "sat");
+            if (sat) abrirDetalle(sat.id);
+            else abrirLista();
+          }}
+          onAbrirHonorarios={() => {
+            const hon = tarjetasPendientes.find((t) => t.tipo === "honorarios");
+            if (hon) abrirDetalle(hon.id);
+            else abrirLista();
+          }}
+        />
+        </div>
+        <div className="max-md:order-4">
+          <PortalInicioCertificados />
+        </div>
+        <div className="max-md:order-6">
+          <PortalInicioContadorCard />
+        </div>
+        </div>
       </div>
 
       <PortalPendientesSheet

@@ -394,7 +394,7 @@ export default function PortalCentroNotificaciones({
         <div className="mt-3 h-px bg-[#eef0f4] dark:bg-[#2a2944]" />
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-none bg-[#f5f5f9] pb-[max(12px,env(safe-area-inset-bottom))] dark:bg-[#0f0e1a]" style={{ overscrollBehavior: "none" }}>
+      <div className="rdc-notif-lista min-h-0 flex-1 overflow-y-auto overscroll-none bg-[#f5f5f9] pb-[max(12px,env(safe-area-inset-bottom))] dark:bg-[#0f0e1a]" style={{ overscrollBehavior: "none" }}>
         {filas.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-4 text-[#8e8e93] dark:text-[#a0a0b8]">
             <Bell size={36} strokeWidth={1.5} aria-hidden />
